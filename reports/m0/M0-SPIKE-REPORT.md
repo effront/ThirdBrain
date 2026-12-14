@@ -1,0 +1,48 @@
+# M0 Spike Report - Architecture Validation
+
+**Status:** In progress
+**Started:** 2026-12-14
+
+## Work Packages
+
+| ID | Spike | Status | Notes |
+|---|---|---|---|
+| M0.01 | MCP SDK | In progress | Go server, Streamable HTTP + stdio |
+| M0.02 | ARTEX | Pending | Compatibility matrix |
+| M0.03 | PostgreSQL | Pending | Schema with RLS, corpora separation |
+| M0.04 | pgvector | Pending | 0.8.x vs 1.0.0 comparison |
+| M0.05 | Embeddings | Pending | Model comparison |
+| M0.06 | FTS | Pending | Three regconfig branches |
+| M0.07 | Hybrid retrieval | Pending | RRF, consolidation, provenance |
+| M0.08 | Evaluation suite | Pending | Gold set PT/EN |
+| M0.09 | Failure testing | Pending | Isolation, revocation, H-LEDGER-01 |
+| M0.10 | Architecture decision | Pending | Final ADRs |
+
+## Decisions Made
+
+| Decision | Choice | Evidence |
+|---|---|---|
+| Hash algorithm | SHA-256 | Project-wide standard for content integrity |
+| Go SDK version | TBD | Pending M0.01 |
+| pgvector version | TBD | Pending M0.04 |
+| Embedding model | TBD | Pending M0.05 |
+
+## Blocking Criteria Status
+
+- [ ] MCP functional in two clients (including ARTEX or fallback)
+- [ ] Zero cross-workspace leak in A/B matrix
+- [ ] 100% provenance on results
+- [ ] Zero silent chunk truncation
+- [ ] Private queries never use public index
+- [ ] Effective revocation (HTTP + stdio)
+- [ ] H-LEDGER-01 scenarios pass
+
+## Measured Indicators
+
+| Indicator | PRD Target | Baseline | Notes |
+|---|---|---|---|
+| Lexical p95 | ≤ 250 ms | - | |
+| Hybrid p95 | ≤ 1.5 s | - | |
+| ANN Recall@8 | ≥ 0.90 | - | |
+| Recall@8 (human) | ≥ 0.85 | - | |
+| nDCG@8 | ≥ 0.75 | - | |

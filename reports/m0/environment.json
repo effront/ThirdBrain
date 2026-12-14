@@ -1,0 +1,15 @@
+{
+  "spike": "M0",
+  "created_at": "2026-12-14",
+  "go_version": null,
+  "mcp_sdk_version": null,
+  "pgvector_versions_tested": [],
+  "postgresql_version": null,
+  "embedding_models_tested": [],
+  "embedding_model_chosen": null,
+  "os": "linux",
+  "arch": "amd64",
+  "cpu_cores": null,
+  "ram_gb": null,
+  "notes": "To be filled during M0 execution"
+}

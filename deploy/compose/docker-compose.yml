@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg17
+    environment:
+      POSTGRES_DB: thirdbrain
+      POSTGRES_USER: thirdbrain
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thirdbrain_m0_dev}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U thirdbrain -d thirdbrain"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    shm_size: 256m
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=vector"
+      - "-c"
+      - "log_statement=ddl"
+
+volumes:
+  pgdata:
