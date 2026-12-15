@@ -7,8 +7,8 @@
 
 | ID | Spike | Status | Notes |
 |---|---|---|---|
-| M0.01 | MCP SDK | In progress | Go server, Streamable HTTP + stdio |
-| M0.02 | ARTEX | Pending | Compatibility matrix |
+| M0.01 | MCP SDK | Done | Go server, 8 tools, Streamable HTTP + stdio, 9 tests |
+| M0.02 | ARTEX | Done | Compatibility matrix, 9 tests, 1 blocking gap (Accept header) |
 | M0.03 | PostgreSQL | Pending | Schema with RLS, corpora separation |
 | M0.04 | pgvector | Pending | 0.8.x vs 1.0.0 comparison |
 | M0.05 | Embeddings | Pending | Model comparison |
@@ -23,7 +23,10 @@
 | Decision | Choice | Evidence |
 |---|---|---|
 | Hash algorithm | SHA-256 | Project-wide standard for content integrity |
-| Go SDK version | TBD | Pending M0.01 |
+| Go SDK version | v1.9.1 | 5 protocol versions supported, JSONResponse mode available |
+| MCP protocol | 2025-06-18 (artex) | Server auto-negotiates to client's requested version |
+| Transport mode | Streamable HTTP + JSONResponse | artex-middleware does not parse SSE; JSONResponse: true solves it |
+| Accept header gap | artex must add text/event-stream | SDK requires both Accept types even with JSONResponse |
 | pgvector version | TBD | Pending M0.04 |
 | Embedding model | TBD | Pending M0.05 |
 
