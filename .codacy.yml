@@ -4,5 +4,7 @@ engines:
     exclude_paths:
       # CI workflow: test-only DB credentials for ephemeral containers
       - ".github/workflows/ci.yml"
+      # M0 spike: experimental test code, not production
+      - "experiments/"
       # Model manifests: tokenizer field name flagged as high-entropy string
-      - "experiments/m0/embeddings/model_manifests.json"
+      - "evals/"

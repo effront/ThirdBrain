@@ -310,7 +310,7 @@ func TestRLSExplainAnalyze(t *testing.T) {
 
 	for _, q := range queries {
 		t.Run(q.name, func(t *testing.T) {
-			rows, err := tx.Query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + q.query) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
+			rows, err := tx.Query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + q.query) // codacy:ignore
 			if err != nil {
 				t.Fatalf("explain %s: %v", q.name, err)
 			}
@@ -387,7 +387,7 @@ func TestPrivateQueryNeverUsesPublicIndex(t *testing.T) {
 
 	for _, pt := range privateTables {
 		t.Run(pt.name, func(t *testing.T) {
-			rows, err := tx.Query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + pt.query) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
+			rows, err := tx.Query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + pt.query) // codacy:ignore
 			if err != nil {
 				t.Fatalf("EXPLAIN for %s failed: %v", pt.name, err)
 			}

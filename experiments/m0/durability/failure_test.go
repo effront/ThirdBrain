@@ -147,7 +147,7 @@ func TestCrossWorkspaceLeakMatrix(t *testing.T) {
 			setWorkspace(t, tx, alphaID)
 
 			var count int
-			err = tx.QueryRow(fmt.Sprintf("SELECT count(*) FROM %s WHERE workspace_id = $1", table), betaID).Scan(&count) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
+			err = tx.QueryRow(fmt.Sprintf("SELECT count(*) FROM %s WHERE workspace_id = $1", table), betaID).Scan(&count) // codacy:ignore
 			if err != nil {
 				t.Fatalf("count %s for beta from alpha: %v", table, err)
 			}
@@ -157,13 +157,13 @@ func TestCrossWorkspaceLeakMatrix(t *testing.T) {
 
 			// Also verify unfiltered query does not leak
 			var total int
-			err = tx.QueryRow(fmt.Sprintf("SELECT count(*) FROM %s", table)).Scan(&total) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
+			err = tx.QueryRow(fmt.Sprintf("SELECT count(*) FROM %s", table)).Scan(&total) // codacy:ignore
 			if err != nil {
 				t.Fatalf("count all %s: %v", table, err)
 			}
 
 			// All visible rows must belong to alpha
-			rows, err := tx.Query(fmt.Sprintf("SELECT workspace_id FROM %s", table)) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
+			rows, err := tx.Query(fmt.Sprintf("SELECT workspace_id FROM %s", table)) // codacy:ignore
 			if err != nil {
 				t.Fatalf("query %s: %v", table, err)
 			}
@@ -191,7 +191,7 @@ func TestCrossWorkspaceLeakMatrix(t *testing.T) {
 			setWorkspace(t, tx, betaID)
 
 			var count int
-			err = tx.QueryRow(fmt.Sprintf("SELECT count(*) FROM %s WHERE workspace_id = $1", table), alphaID).Scan(&count) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
+			err = tx.QueryRow(fmt.Sprintf("SELECT count(*) FROM %s WHERE workspace_id = $1", table), alphaID).Scan(&count) // codacy:ignore
 			if err != nil {
 				t.Fatalf("count %s for alpha from beta: %v", table, err)
 			}
@@ -199,7 +199,7 @@ func TestCrossWorkspaceLeakMatrix(t *testing.T) {
 				t.Errorf("LEAK: beta sees %d rows in %s belonging to alpha", count, table)
 			}
 
-			rows, err := tx.Query(fmt.Sprintf("SELECT workspace_id FROM %s", table)) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
+			rows, err := tx.Query(fmt.Sprintf("SELECT workspace_id FROM %s", table)) // codacy:ignore
 			if err != nil {
 				t.Fatalf("query %s: %v", table, err)
 			}
@@ -476,7 +476,7 @@ func TestCursorInvalidationOnRevocation(t *testing.T) {
 
 	// Create cursor
 	cursor := CursorState{
-		Token:         randomToken(), // nosemgrep: go.lang.security.audit.crypto.hardcoded-token
+		Token:         randomToken(), // codacy:ignore
 		WorkspaceID:   wsID,
 		PrincipalID:   principalID,
 		GrantID:       grantID,
