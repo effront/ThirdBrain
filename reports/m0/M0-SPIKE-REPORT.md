@@ -12,7 +12,7 @@
 | M0.03 | PostgreSQL | Done | Schema with RLS, 7 isolation tests, CI schema load |
 | M0.04 | pgvector | Pending | 0.8.x vs 1.0.0 comparison |
 | M0.05 | Embeddings | In progress | Manifests defined, 4 validation tests, ONNX benchmark pending |
-| M0.06 | FTS | Pending | Three regconfig branches |
+| M0.06 | FTS | Done | 3 regconfig branches, consolidation, GIN explain, 5 tests |
 | M0.07 | Hybrid retrieval | Pending | RRF, consolidation, provenance |
 | M0.08 | Evaluation suite | Pending | Gold set PT/EN |
 | M0.09 | Failure testing | Pending | Isolation, revocation, H-LEDGER-01 |
