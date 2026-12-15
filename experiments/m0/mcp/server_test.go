@@ -1,8 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestNewThirdBrainServer(t *testing.T) {
@@ -138,5 +147,211 @@ func TestGetEvidenceMetadata(t *testing.T) {
 	}
 	if len(output.Digest) != 64 {
 		t.Errorf("expected 64-char SHA-256 digest, got %d chars", len(output.Digest))
+	}
+}
+
+// parseSSEMessages extracts JSON-RPC message data from an SSE-formatted
+// response body. Each "data:" line is treated as a JSON payload.
+func parseSSEMessages(body string) []json.RawMessage {
+	var messages []json.RawMessage
+	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "data:") {
+			data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			if len(data) > 0 {
+				messages = append(messages, json.RawMessage(data))
+			}
+		}
+	}
+	return messages
+}
+
+// mcpPost sends a JSON-RPC request to the given URL and returns the response
+// status code and body bytes.
+func mcpPost(t *testing.T, url string, payload string) (int, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBufferString(payload))
+	if err != nil {
+		t.Fatalf("failed to create request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("HTTP request failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("failed to read response body: %v", err)
+	}
+	return resp.StatusCode, respBody
+}
+
+// TestMCPHTTPTransport starts a real HTTP server with the MCP handler and
+// exercises the transport with actual HTTP requests (initialize + tools/list).
+// This covers Gap 1: transport-level integration test.
+func TestMCPHTTPTransport(t *testing.T) {
+	srv := newThirdBrainServer()
+	handler := mcp.NewStreamableHTTPHandler(func(_ *http.Request) *mcp.Server {
+		return srv
+	}, &mcp.StreamableHTTPOptions{Stateless: true})
+
+	ts := httptest.NewServer(handler)
+	defer ts.Close()
+
+	// Step 1: send initialize request
+	initPayload := `{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0.1"}}}`
+	statusCode, body := mcpPost(t, ts.URL+"/mcp", initPayload)
+	if statusCode != http.StatusOK {
+		t.Fatalf("initialize: expected 200, got %d, body: %s", statusCode, string(body))
+	}
+
+	// The response may be SSE (text/event-stream) or plain JSON.
+	// Extract the JSON-RPC result from whichever format.
+	var resultJSON []byte
+	sseMessages := parseSSEMessages(string(body))
+	if len(sseMessages) > 0 {
+		resultJSON = sseMessages[0]
+	} else {
+		resultJSON = body
+	}
+
+	var initResp map[string]interface{}
+	if err := json.Unmarshal(resultJSON, &initResp); err != nil {
+		t.Fatalf("failed to parse initialize response: %v\nbody: %s", err, string(resultJSON))
+	}
+
+	result, ok := initResp["result"]
+	if !ok {
+		t.Fatalf("initialize response missing 'result' field: %s", string(resultJSON))
+	}
+
+	resultMap, ok := result.(map[string]interface{})
+	if !ok {
+		t.Fatalf("result is not an object: %T", result)
+	}
+
+	serverInfo, ok := resultMap["serverInfo"]
+	if !ok {
+		t.Fatalf("result missing 'serverInfo': %s", string(resultJSON))
+	}
+
+	serverInfoMap, ok := serverInfo.(map[string]interface{})
+	if !ok {
+		t.Fatalf("serverInfo is not an object: %T", serverInfo)
+	}
+
+	if name, _ := serverInfoMap["name"].(string); name != "thirdbrain" {
+		t.Errorf("expected serverInfo.name 'thirdbrain', got %q", name)
+	}
+
+	// Step 2: send tools/list request
+	toolsPayload := `{"jsonrpc":"2.0","method":"tools/list","id":2,"params":{}}`
+	statusCode, body = mcpPost(t, ts.URL+"/mcp", toolsPayload)
+	if statusCode != http.StatusOK {
+		t.Fatalf("tools/list: expected 200, got %d, body: %s", statusCode, string(body))
+	}
+
+	sseMessages = parseSSEMessages(string(body))
+	if len(sseMessages) > 0 {
+		resultJSON = sseMessages[0]
+	} else {
+		resultJSON = body
+	}
+
+	var toolsResp map[string]interface{}
+	if err := json.Unmarshal(resultJSON, &toolsResp); err != nil {
+		t.Fatalf("failed to parse tools/list response: %v\nbody: %s", err, string(resultJSON))
+	}
+
+	toolsResult, ok := toolsResp["result"]
+	if !ok {
+		t.Fatalf("tools/list response missing 'result': %s", string(resultJSON))
+	}
+
+	toolsResultMap, ok := toolsResult.(map[string]interface{})
+	if !ok {
+		t.Fatalf("tools/list result is not an object: %T", toolsResult)
+	}
+
+	toolsRaw, ok := toolsResultMap["tools"]
+	if !ok {
+		t.Fatalf("tools/list result missing 'tools': %s", string(resultJSON))
+	}
+
+	toolsList, ok := toolsRaw.([]interface{})
+	if !ok {
+		t.Fatalf("tools is not an array: %T", toolsRaw)
+	}
+
+	foundSearch := false
+	for _, toolRaw := range toolsList {
+		toolObj, ok := toolRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if toolObj["name"] == "thirdbrain_search" {
+			foundSearch = true
+			break
+		}
+	}
+	if !foundSearch {
+		t.Errorf("thirdbrain_search not found in tools/list; got %d tools", len(toolsList))
+	}
+}
+
+// TestHTTPRevocationMidSession starts an MCP server behind middleware that
+// can simulate authorization revocation mid-session. After a successful
+// initialize + tools/list, the middleware flag is set to revoked and a
+// subsequent request receives 401 Unauthorized.
+// This covers Gap 6: HTTP revocation simulation.
+func TestHTTPRevocationMidSession(t *testing.T) {
+	srv := newThirdBrainServer()
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(_ *http.Request) *mcp.Server {
+		return srv
+	}, &mcp.StreamableHTTPOptions{Stateless: true})
+
+	// Wrap in middleware that checks a revoked flag.
+	var revoked atomic.Bool
+	authMiddleware := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if revoked.Load() {
+			http.Error(w, "token revoked", http.StatusUnauthorized)
+			return
+		}
+		mcpHandler.ServeHTTP(w, r)
+	})
+
+	ts := httptest.NewServer(authMiddleware)
+	defer ts.Close()
+
+	// Step 1: initialize (should succeed)
+	initPayload := `{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0.1"}}}`
+	statusCode, body := mcpPost(t, ts.URL+"/mcp", initPayload)
+	if statusCode != http.StatusOK {
+		t.Fatalf("pre-revocation initialize: expected 200, got %d, body: %s", statusCode, string(body))
+	}
+
+	// Step 2: tools/list (should succeed)
+	toolsPayload := `{"jsonrpc":"2.0","method":"tools/list","id":2,"params":{}}`
+	statusCode, body = mcpPost(t, ts.URL+"/mcp", toolsPayload)
+	if statusCode != http.StatusOK {
+		t.Fatalf("pre-revocation tools/list: expected 200, got %d, body: %s", statusCode, string(body))
+	}
+
+	// Step 3: simulate revocation
+	revoked.Store(true)
+
+	// Step 4: request after revocation should return 401
+	postRevokePayload := `{"jsonrpc":"2.0","method":"tools/list","id":3,"params":{}}`
+	statusCode, body = mcpPost(t, ts.URL+"/mcp", postRevokePayload)
+	if statusCode != http.StatusUnauthorized {
+		t.Fatalf("post-revocation: expected 401, got %d, body: %s", statusCode, string(body))
+	}
+
+	if !strings.Contains(string(body), "token revoked") {
+		t.Errorf("expected 'token revoked' in response body, got: %s", string(body))
 	}
 }

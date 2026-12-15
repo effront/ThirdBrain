@@ -6,10 +6,18 @@ CREATE EXTENSION IF NOT EXISTS "vector";
 CREATE EXTENSION IF NOT EXISTS "unaccent";
 
 -- Custom text search config: simple + unaccent for mixed-language content
-CREATE TEXT SEARCH CONFIGURATION simple_unaccent (COPY = simple);
-ALTER TEXT SEARCH CONFIGURATION simple_unaccent
-    ALTER MAPPING FOR asciiword, asciihword, hword_asciipart, word, hword, hword_part
-    WITH unaccent, simple;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_ts_config WHERE cfgname = 'simple_unaccent'
+    ) THEN
+        CREATE TEXT SEARCH CONFIGURATION simple_unaccent (COPY = simple);
+        ALTER TEXT SEARCH CONFIGURATION simple_unaccent
+            ALTER MAPPING FOR asciiword, asciihword, hword_asciipart, word, hword, hword_part
+            WITH unaccent, simple;
+    END IF;
+END
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Application role (non-superuser, no BYPASSRLS)
