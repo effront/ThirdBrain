@@ -4,11 +4,14 @@ services:
     environment:
       POSTGRES_DB: thirdbrain
       POSTGRES_USER: thirdbrain
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thirdbrain_m0_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thirdbrain_dev}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+      - ../../migrations/:/docker-entrypoint-initdb.d/migrations/:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U thirdbrain -d thirdbrain"]
       interval: 5s

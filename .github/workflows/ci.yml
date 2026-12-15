@@ -106,7 +106,12 @@ jobs:
           PGUSER: "postgres"
           PGPASSWORD: "postgres_ci"
           PGDATABASE: "thirdbrain_test"
-        run: psql -f experiments/m0/postgres/001_baseline.sql
+        run: |
+          psql -f migrations/000_extensions_and_roles.sql
+          psql -f migrations/001_baseline_schema.sql
+          psql -f migrations/002_rls_policies.sql
+          psql -f migrations/003_indexes.sql
+          psql -f experiments/m0/postgres/001_baseline.sql
 
       - name: Run tests
         env:
@@ -139,14 +144,36 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
+      - name: Build M1 binaries
+        run: |
+          go build -trimpath -o bin/thirdbrain ./cmd/thirdbrain/
+          go build -trimpath -o bin/thirdbrainctl ./cmd/thirdbrainctl/
+
       - name: Build M0 spike
         run: go build -o bin/thirdbrain-m0 ./experiments/m0/mcp/
 
-      - name: Upload binary
+      - name: Security scan
+        run: |
+          echo "Checking for hardcoded secrets in cmd/ and internal/..."
+          MATCHES=$(grep -rn 'password\|secret\|token\|dsn' --include='*.go' cmd/ internal/ \
+            | grep -v '_test.go' \
+            | grep -v 'const\|type\|func\|//\|Secret.*string\|Token.*string\|Password.*string' \
+            || true)
+          if [ -n "$MATCHES" ]; then
+            echo "::error::Potential hardcoded secrets found:"
+            echo "$MATCHES"
+            exit 1
+          fi
+          echo "No hardcoded secrets detected."
+
+      - name: Upload binaries
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
-          name: thirdbrain-m0
-          path: bin/thirdbrain-m0
+          name: thirdbrain-binaries
+          path: |
+            bin/thirdbrain
+            bin/thirdbrainctl
+            bin/thirdbrain-m0
 
   ci-summary:
     name: CI Summary
