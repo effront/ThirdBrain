@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "M0.08 evaluation suite configuration for TBS retrieval quality assessment",
+  "corpus_files": [
+    {
+      "path": "evals/corpus/security_chunks_en.jsonl",
+      "language": "en",
+      "description": "English security chunks: CVEs, OWASP guidance, advisories, pentest findings"
+    },
+    {
+      "path": "evals/corpus/security_chunks_pt.jsonl",
+      "language": "pt",
+      "description": "Portuguese security chunks: same topics translated and adapted"
+    }
+  ],
+  "query_files": [
+    {
+      "path": "evals/queries/gold_queries.jsonl",
+      "description": "Gold standard queries with relevance judgments (qrels) for EN, PT-BR, mixed, and identifier-based queries"
+    }
+  ],
+  "metrics": {
+    "primary": [
+      {
+        "name": "recall_at_8",
+        "k": 8,
+        "description": "Fraction of relevant documents found in top-8 results, PRD target >= 0.85",
+        "target": 0.85
+      },
+      {
+        "name": "ndcg_at_8",
+        "k": 8,
+        "description": "Normalized Discounted Cumulative Gain at 8, PRD target >= 0.75",
+        "target": 0.75
+      }
+    ],
+    "diagnostic": [
+      {
+        "name": "recall_at_20",
+        "k": 20,
+        "description": "Recall at 20, reported for diagnostic purposes per PRD 12.3"
+      }
+    ]
+  },
+  "model_candidates": [
+    {
+      "id": "multilingual-e5-small",
+      "dimension": 384,
+      "max_seq_length": 512,
+      "max_chunk_tokens": 450
+    },
+    {
+      "id": "multilingual-e5-base",
+      "dimension": 768,
+      "max_seq_length": 512,
+      "max_chunk_tokens": 450
+    },
+    {
+      "id": "bge-m3",
+      "dimension": 1024,
+      "max_seq_length": 8192,
+      "max_chunk_tokens": 450
+    }
+  ],
+  "benchmark_stages": [
+    {
+      "stage": 1,
+      "name": "Model selection",
+      "objective": "Choose embedding model by quality on gold set",
+      "varies": ["models", "retrieval_modes"],
+      "fixed": {"corpus_size": 10000, "pgvector": "0.8.x", "rps": 1, "cache": "warm"},
+      "output_metrics": ["recall_at_8", "ndcg_at_8", "ram_mb", "throughput_docs_per_sec", "embedding_latency_ms"]
+    },
+    {
+      "stage": 2,
+      "name": "Scale and index",
+      "objective": "Validate retrieval at volume with chosen model",
+      "varies": ["corpus_size", "index_type", "pgvector_version"],
+      "fixed": {"model": "winner_from_stage_1", "rps": 1},
+      "output_metrics": ["latency_by_mode", "ann_recall_at_8_vs_exact", "index_size_mb", "build_time_s"]
+    },
+    {
+      "stage": 3,
+      "name": "Load testing",
+      "objective": "Validate latency budgets at operating point",
+      "varies": ["rps", "cache_state", "concurrent_ingestion"],
+      "fixed": {"model": "winner", "pgvector": "winner", "index": "winner", "corpus_size": 100000},
+      "output_metrics": ["p95_latency", "p99_latency", "pool_saturation", "ingestion_impact"]
+    }
+  ],
+  "chunk_constraints": {
+    "max_chunk_tokens": 450,
+    "token_estimation_method": "word_count_divided_by_0.75",
+    "note": "Derived from model max_seq_length minus heading prefix margin per model_manifests.json"
+  },
+  "hash_algorithm": "SHA-256",
+  "reproducibility": {
+    "seed_required": true,
+    "environment_recording": ["hardware", "dataset_version", "software_versions", "configurations", "seeds"],
+    "note": "Per PRD A.2: each execution records all parameters for reproduction"
+  }
+}
