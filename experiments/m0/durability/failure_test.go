@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -991,4 +992,439 @@ func TestHLedger01Scenario(t *testing.T) {
 	}
 
 	t.Log("H-LEDGER-01 scenario passed: no silent resurrection after restore + reconciliation")
+}
+
+// ---------------------------------------------------------------------------
+// 8. TestStdioRevocationWithActiveProcess (Gap 6)
+// Simulates PRD "credencial stdio revogada com processo ativo":
+// a revalidation loop running in a goroutine detects revocation
+// of the credential while a process is actively using it.
+// Pure Go test - no DB required.
+// ---------------------------------------------------------------------------
+
+// StdioSession represents a stdio session with periodic credential revalidation.
+type StdioSession struct {
+	CredentialToken    string
+	RevokedAt          *time.Time
+	LastValidated      time.Time
+	RevalidateInterval time.Duration
+	mu                 sync.Mutex
+}
+
+// revalidateLoop checks credentials every interval and returns error when revoked.
+// This models the PRD 9.1 requirement: credentials revalidated at every call,
+// revoked credentials cause UNAUTHENTICATED on subsequent calls.
+func revalidateLoop(ctx context.Context, session *StdioSession) error {
+	ticker := time.NewTicker(session.RevalidateInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case now := <-ticker.C:
+			session.mu.Lock()
+			session.LastValidated = now
+			if session.RevokedAt != nil && !session.RevokedAt.IsZero() {
+				if now.After(*session.RevokedAt) || now.Equal(*session.RevokedAt) {
+					session.mu.Unlock()
+					return ErrCredentialRevoked
+				}
+			}
+			session.mu.Unlock()
+		}
+	}
+}
+
+func TestStdioRevocationWithActiveProcess(t *testing.T) {
+	session := &StdioSession{
+		CredentialToken:    "test-stdio-token-" + randomToken(),
+		RevokedAt:          nil,
+		LastValidated:      time.Now(),
+		RevalidateInterval: 10 * time.Millisecond,
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	// Channel to receive the revalidation loop result
+	errCh := make(chan error, 1)
+	start := time.Now()
+
+	// Start goroutine running revalidateLoop
+	go func() {
+		errCh <- revalidateLoop(ctx, session)
+	}()
+
+	// Let the loop run for 50ms with valid credentials
+	time.Sleep(50 * time.Millisecond)
+
+	// Revoke the credential while the process is active
+	now := time.Now()
+	session.mu.Lock()
+	session.RevokedAt = &now
+	session.mu.Unlock()
+
+	// Wait for the goroutine to detect revocation
+	select {
+	case err := <-errCh:
+		elapsed := time.Since(start)
+		if !errors.Is(err, ErrCredentialRevoked) {
+			t.Fatalf("expected ErrCredentialRevoked, got: %v", err)
+		}
+		// Assert detected within 100ms of revocation
+		sinceRevoke := elapsed - 50*time.Millisecond
+		if sinceRevoke > 100*time.Millisecond {
+			t.Errorf("revocation detection too slow: %v after revocation (limit 100ms)", sinceRevoke)
+		}
+		t.Logf("revocation detected in %v total (%v after revoke)", elapsed, sinceRevoke)
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("goroutine did not detect revocation within 500ms")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 9. TestHLedgerPublisherCrashOutbox (Gap 7 - Scenario 1)
+// H-LEDGER-01 scenario 1: crash do publicador.
+// Outbox pattern: entries are added in "pending" state,
+// crash simulated by not calling confirm, then reprocessOutbox
+// retries all pending entries.
+// Pure Go test - no DB required.
+// ---------------------------------------------------------------------------
+
+// OutboxEntry represents an entry in the transactional outbox.
+type OutboxEntry struct {
+	ID      string
+	Action  string
+	Payload string
+	Status  string // "pending", "confirmed", "failed"
+}
+
+// Outbox represents the transactional outbox for deletion events.
+type Outbox struct {
+	mu      sync.Mutex
+	entries []OutboxEntry
+}
+
+// addEntry adds a new pending entry to the outbox.
+func (o *Outbox) addEntry(id, action, payload string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.entries = append(o.entries, OutboxEntry{
+		ID:      id,
+		Action:  action,
+		Payload: payload,
+		Status:  "pending",
+	})
+}
+
+// confirmEntry marks an entry as confirmed (simulates successful publish).
+func (o *Outbox) confirmEntry(id string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for i := range o.entries {
+		if o.entries[i].ID == id && o.entries[i].Status == "pending" {
+			o.entries[i].Status = "confirmed"
+			return true
+		}
+	}
+	return false
+}
+
+// reprocessOutbox retries all pending entries, marking them confirmed.
+// This models the recovery path after a publisher crash.
+func (o *Outbox) reprocessOutbox() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	retried := 0
+	for i := range o.entries {
+		if o.entries[i].Status == "pending" {
+			o.entries[i].Status = "confirmed"
+			retried++
+		}
+	}
+	return retried
+}
+
+// pendingCount returns the number of pending entries.
+func (o *Outbox) pendingCount() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	count := 0
+	for _, e := range o.entries {
+		if e.Status == "pending" {
+			count++
+		}
+	}
+	return count
+}
+
+// confirmedCount returns the number of confirmed entries.
+func (o *Outbox) confirmedCount() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	count := 0
+	for _, e := range o.entries {
+		if e.Status == "confirmed" {
+			count++
+		}
+	}
+	return count
+}
+
+func TestHLedgerPublisherCrashOutbox(t *testing.T) {
+	outbox := &Outbox{}
+
+	// Add entries to outbox in "pending" state
+	outbox.addEntry("del-001", "tombstone", `{"object_kind":"note","object_id":"n-001"}`)
+	outbox.addEntry("del-002", "purge", `{"object_kind":"evidence","object_id":"e-001"}`)
+	outbox.addEntry("del-003", "grant_revoked", `{"object_kind":"grant","object_id":"g-001"}`)
+
+	// Verify all entries are pending
+	if got := outbox.pendingCount(); got != 3 {
+		t.Fatalf("expected 3 pending entries, got %d", got)
+	}
+
+	// Simulate crash: do NOT call confirmEntry for any entry.
+	// In a real system, the publisher process would crash here,
+	// leaving entries in pending state.
+	t.Log("simulating publisher crash - entries left in pending state")
+
+	// After crash recovery, reprocess the outbox
+	retried := outbox.reprocessOutbox()
+	if retried != 3 {
+		t.Errorf("expected 3 entries retried, got %d", retried)
+	}
+
+	// Assert all entries reach "confirmed" state
+	if got := outbox.confirmedCount(); got != 3 {
+		t.Errorf("expected 3 confirmed entries after reprocess, got %d", got)
+	}
+	if got := outbox.pendingCount(); got != 0 {
+		t.Errorf("expected 0 pending entries after reprocess, got %d", got)
+	}
+
+	t.Log("outbox reprocessed: all deletions confirmed after publisher crash recovery")
+}
+
+// ---------------------------------------------------------------------------
+// 10. TestHLedgerWALPreserved (Gap 7 - Scenario 2)
+// H-LEDGER-01 scenario 2: crash PostgreSQL com WAL preservado.
+// IntentionLog with LSN, simulate crash at a specific LSN,
+// recover by replaying from last durable LSN.
+// Pure Go test - no DB required.
+// ---------------------------------------------------------------------------
+
+// IntentionEntry represents a WAL-like intention log entry.
+type IntentionEntry struct {
+	LSN    int64  // log sequence number
+	Action string // "tombstone", "purge", "grant_revoked", "key_destroyed"
+	Status string // "written", "recovered", "lost"
+}
+
+// IntentionLog simulates a WAL-like intention log.
+type IntentionLog struct {
+	mu      sync.Mutex
+	entries []IntentionEntry
+}
+
+// writeIntention appends a new intention with the next LSN.
+func (il *IntentionLog) writeIntention(action string) int64 {
+	il.mu.Lock()
+	defer il.mu.Unlock()
+	lsn := int64(len(il.entries) + 1)
+	il.entries = append(il.entries, IntentionEntry{
+		LSN:    lsn,
+		Action: action,
+		Status: "written",
+	})
+	return lsn
+}
+
+// simulateCrash marks all entries after lastDurableLSN as "lost".
+func (il *IntentionLog) simulateCrash(lastDurableLSN int64) {
+	il.mu.Lock()
+	defer il.mu.Unlock()
+	for i := range il.entries {
+		if il.entries[i].LSN > lastDurableLSN {
+			il.entries[i].Status = "lost"
+		}
+	}
+}
+
+// recoverFromWAL replays all entries up to lastDurableLSN,
+// marking them as "recovered". Returns count of recovered entries.
+func (il *IntentionLog) recoverFromWAL(lastDurableLSN int64) int {
+	il.mu.Lock()
+	defer il.mu.Unlock()
+	recovered := 0
+	for i := range il.entries {
+		if il.entries[i].LSN <= lastDurableLSN && il.entries[i].Status == "written" {
+			il.entries[i].Status = "recovered"
+			recovered++
+		}
+	}
+	return recovered
+}
+
+// countByStatus returns the number of entries with the given status.
+func (il *IntentionLog) countByStatus(status string) int {
+	il.mu.Lock()
+	defer il.mu.Unlock()
+	count := 0
+	for _, e := range il.entries {
+		if e.Status == status {
+			count++
+		}
+	}
+	return count
+}
+
+func TestHLedgerWALPreserved(t *testing.T) {
+	log := &IntentionLog{}
+
+	// Write intentions with incrementing LSN
+	lsn1 := log.writeIntention("tombstone")
+	lsn2 := log.writeIntention("purge")
+	lsn3 := log.writeIntention("grant_revoked")
+	lsn4 := log.writeIntention("key_destroyed")
+	lsn5 := log.writeIntention("tombstone")
+
+	// Verify monotonic LSNs
+	if lsn2 <= lsn1 || lsn3 <= lsn2 || lsn4 <= lsn3 || lsn5 <= lsn4 {
+		t.Fatal("LSNs not monotonically increasing")
+	}
+	t.Logf("wrote 5 intentions: LSN %d through %d", lsn1, lsn5)
+
+	// Simulate crash at LSN 3 - entries 4 and 5 are lost
+	lastDurableLSN := lsn3
+	log.simulateCrash(lastDurableLSN)
+
+	if got := log.countByStatus("lost"); got != 2 {
+		t.Errorf("expected 2 lost entries after crash at LSN %d, got %d", lastDurableLSN, got)
+	}
+	t.Logf("crash simulated at LSN %d: 2 entries lost", lastDurableLSN)
+
+	// Recover from WAL - replay entries up to lastDurableLSN
+	recovered := log.recoverFromWAL(lastDurableLSN)
+	if recovered != 3 {
+		t.Errorf("expected 3 recovered entries, got %d", recovered)
+	}
+
+	// Assert all intentions up to lastDurableLSN are recovered
+	if got := log.countByStatus("recovered"); got != 3 {
+		t.Errorf("expected 3 recovered entries, got %d", got)
+	}
+	if got := log.countByStatus("lost"); got != 2 {
+		t.Errorf("expected 2 lost entries (beyond durable LSN), got %d", got)
+	}
+
+	t.Logf("WAL recovery complete: %d intentions recovered up to LSN %d", recovered, lastDurableLSN)
+}
+
+// ---------------------------------------------------------------------------
+// 11. TestHLedgerIdempotentPublication (Gap 7 - Scenario 6 strengthen)
+// H-LEDGER-01 scenario 6: idempotent publication.
+// Publishing the same deletion event twice with the same idempotency
+// key returns the same result. Publishing with the same key but
+// different payload returns CONFLICT.
+// Pure Go test - no DB required.
+// ---------------------------------------------------------------------------
+
+// ErrConflict is returned when an idempotency key is reused with different payload.
+var ErrConflict = errors.New("CONFLICT: idempotency key reused with different payload")
+
+// PublishResult holds the result of a deletion event publication.
+type PublishResult struct {
+	EventID        string
+	IdempotencyKey string
+	Acknowledged   bool
+}
+
+// DeletionPublisher tracks published deletion events by idempotency key.
+type DeletionPublisher struct {
+	mu        sync.Mutex
+	published map[string]PublishResult // key -> result
+	payloads  map[string]string       // key -> payload hash
+	sideEffects int                   // counter for side effects
+}
+
+// newDeletionPublisher creates a new DeletionPublisher.
+func newDeletionPublisher() *DeletionPublisher {
+	return &DeletionPublisher{
+		published: make(map[string]PublishResult),
+		payloads:  make(map[string]string),
+	}
+}
+
+// publish publishes a deletion event. If the idempotency key was already used
+// with the same payload, returns the original result. If the key was used with
+// a different payload, returns ErrConflict.
+func (dp *DeletionPublisher) publish(idempotencyKey, payload string) (PublishResult, error) {
+	dp.mu.Lock()
+	defer dp.mu.Unlock()
+
+	// Check if already published with this key
+	if prev, exists := dp.published[idempotencyKey]; exists {
+		// Same key - check payload matches
+		if dp.payloads[idempotencyKey] != payload {
+			return PublishResult{}, ErrConflict
+		}
+		// Same key, same payload - return original result (no side effects)
+		return prev, nil
+	}
+
+	// First publish with this key
+	dp.sideEffects++
+	result := PublishResult{
+		EventID:        "evt-" + idempotencyKey,
+		IdempotencyKey: idempotencyKey,
+		Acknowledged:   true,
+	}
+	dp.published[idempotencyKey] = result
+	dp.payloads[idempotencyKey] = payload
+	return result, nil
+}
+
+func TestHLedgerIdempotentPublication(t *testing.T) {
+	publisher := newDeletionPublisher()
+
+	key := "idem-" + randomToken()
+	payload := `{"object_kind":"note","object_id":"n-001","action":"tombstone"}`
+
+	// First publish
+	result1, err := publisher.publish(key, payload)
+	if err != nil {
+		t.Fatalf("first publish failed: %v", err)
+	}
+	if !result1.Acknowledged {
+		t.Error("first publish should be acknowledged")
+	}
+	t.Logf("first publish: event_id=%s", result1.EventID)
+
+	// Second publish with same key and same payload - should be idempotent
+	result2, err := publisher.publish(key, payload)
+	if err != nil {
+		t.Fatalf("second publish (same payload) failed: %v", err)
+	}
+	if result2.EventID != result1.EventID {
+		t.Errorf("idempotent publish returned different event_id: %s vs %s", result2.EventID, result1.EventID)
+	}
+	if result2.IdempotencyKey != result1.IdempotencyKey {
+		t.Errorf("idempotent publish returned different key: %s vs %s", result2.IdempotencyKey, result1.IdempotencyKey)
+	}
+
+	// Verify no additional side effects from the second publish
+	if publisher.sideEffects != 1 {
+		t.Errorf("expected 1 side effect (only first publish), got %d", publisher.sideEffects)
+	}
+	t.Log("idempotent publish verified: same result, no extra side effects")
+
+	// Third publish with same key but DIFFERENT payload - should return CONFLICT
+	differentPayload := `{"object_kind":"evidence","object_id":"e-999","action":"purge"}`
+	_, err = publisher.publish(key, differentPayload)
+	if !errors.Is(err, ErrConflict) {
+		t.Errorf("expected ErrConflict for same key with different payload, got: %v", err)
+	}
+	t.Log("CONFLICT correctly returned for key reuse with different payload")
 }

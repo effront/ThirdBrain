@@ -6,10 +6,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 // CorpusChunk represents a single chunk in the evaluation corpus.
@@ -156,11 +158,85 @@ func loadGoldQueries(t *testing.T, path string) []GoldQuery {
 	return queries
 }
 
-// estimateTokens estimates the token count from a text string.
-// Uses word_count / 0.75 per model_manifests.json and PRD chunk constraints.
+// cvePattern matches CVE identifiers like CVE-2024-12345.
+var cvePattern = regexp.MustCompile(`CVE-\d{4}-\d{4,}`)
+
+// estimateTokens returns a subword-based upper-bound estimate of the token
+// count for text, using heuristics tuned for security-domain content with CVE
+// IDs, mixed punctuation, and technical terminology.
+//
+// Estimation rules:
+//   - Split on whitespace AND punctuation (each punctuation mark is its own token)
+//   - For words longer than 10 characters, estimate ceil(len/5) subwords
+//   - CVE identifiers (CVE-YYYY-NNNNN) count as 5 tokens (CVE, -, year, -, number)
+//
+// The definitive validation requires the model's actual tokenizer via ONNX
+// (deferred to M1).
 func estimateTokens(text string) int {
-	words := len(strings.Fields(text))
-	return int(math.Ceil(float64(words) / 0.75))
+	if len(text) == 0 {
+		return 0
+	}
+
+	// Count and remove CVE identifiers first (each counts as 5 tokens).
+	cveMatches := cvePattern.FindAllString(text, -1)
+	tokens := len(cveMatches) * 5
+	remaining := cvePattern.ReplaceAllString(text, " ")
+
+	// Split on whitespace and punctuation boundaries.
+	parts := splitIntoParts(remaining)
+
+	for _, part := range parts {
+		if len(part) == 0 {
+			continue
+		}
+		runes := []rune(part)
+		if len(runes) == 1 && isPunctOrSymbol(runes[0]) {
+			tokens++
+			continue
+		}
+		// Words longer than 10 characters likely split into subwords.
+		if len(part) > 10 {
+			tokens += int(math.Ceil(float64(len(part)) / 5.0))
+		} else {
+			tokens++
+		}
+	}
+
+	return tokens
+}
+
+// splitIntoParts splits text on whitespace, emitting each punctuation mark
+// as its own part.
+func splitIntoParts(s string) []string {
+	var parts []string
+	var current strings.Builder
+
+	for _, r := range s {
+		if unicode.IsSpace(r) {
+			if current.Len() > 0 {
+				parts = append(parts, current.String())
+				current.Reset()
+			}
+			continue
+		}
+		if isPunctOrSymbol(r) {
+			if current.Len() > 0 {
+				parts = append(parts, current.String())
+				current.Reset()
+			}
+			parts = append(parts, string(r))
+			continue
+		}
+		current.WriteRune(r)
+	}
+	if current.Len() > 0 {
+		parts = append(parts, current.String())
+	}
+	return parts
+}
+
+func isPunctOrSymbol(r rune) bool {
+	return unicode.IsPunct(r) || unicode.IsSymbol(r)
 }
 
 // recallAtK computes Recall@K: fraction of relevant items found in the top-K results.
@@ -871,10 +947,10 @@ func TestTokenEstimation(t *testing.T) {
 		text       string
 		wantTokens int
 	}{
-		{"hello world", 3},            // 2 words / 0.75 = 2.67 -> 3
-		{"one two three four", 6},     // 4 / 0.75 = 5.33 -> 6
-		{"", 0},                       // 0 words
-		{"single", 2},                 // 1 / 0.75 = 1.33 -> 2
+		{"hello world", 2},            // 2 short words -> 2 tokens
+		{"one two three four", 4},     // 4 short words -> 4 tokens
+		{"", 0},                       // empty -> 0 tokens
+		{"single", 1},                 // 1 short word -> 1 token
 	}
 
 	for _, tt := range tests {
@@ -882,6 +958,76 @@ func TestTokenEstimation(t *testing.T) {
 		if got != tt.wantTokens {
 			t.Errorf("estimateTokens(%q) = %d, want %d", tt.text, got, tt.wantTokens)
 		}
+	}
+}
+
+// TestTokenEstimationAccuracy tests the improved subword estimator against
+// known examples where token counts can be manually verified.
+func TestTokenEstimationAccuracy(t *testing.T) {
+	tests := []struct {
+		name      string
+		input     string
+		wantExact int
+	}{
+		{
+			name:      "empty string",
+			input:     "",
+			wantExact: 0,
+		},
+		{
+			name:      "single short word",
+			input:     "hello",
+			wantExact: 1,
+		},
+		{
+			name:      "simple sentence without punctuation",
+			input:     "the cat sat on the mat",
+			wantExact: 6,
+		},
+		{
+			name:      "CVE identifier standalone",
+			input:     "CVE-2024-12345",
+			wantExact: 5, // CVE, -, 2024, -, 12345
+		},
+		{
+			name:      "sentence with CVE",
+			input:     "A critical vulnerability in CVE-2026-99999",
+			wantExact: 11, // A(1) + critical(1) + vulnerability(ceil(13/5)=3) + in(1) + CVE(5)
+		},
+		{
+			name:      "punctuation heavy code",
+			input:     "func() { return 0; }",
+			wantExact: 8, // func(1) + ((1) + )(1) + {(1) + return(1) + 0(1) + ;(1) + }(1)
+		},
+		{
+			name:      "long technical word - authentication",
+			input:     "authentication",
+			wantExact: 3, // 14 chars > 10 -> ceil(14/5) = 3 subwords
+		},
+		{
+			name:      "two CVEs with conjunction",
+			input:     "CVE-2024-12345 and CVE-2025-67890",
+			wantExact: 11, // CVE(5) + CVE(5) + and(1)
+		},
+		{
+			name:      "mixed security text with hyphen and period",
+			input:     "SQL injection via user-supplied input allows RCE.",
+			wantExact: 10, // SQL(1) injection(1) via(1) user(1) -(1) supplied(1) input(1) allows(1) RCE(1) .(1)
+		},
+		{
+			name:      "long compound word - deserialization",
+			input:     "deserialization",
+			wantExact: 3, // 15 chars > 10 -> ceil(15/5) = 3 subwords
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := estimateTokens(tc.input)
+			if got != tc.wantExact {
+				t.Errorf("estimateTokens(%q) = %d, want %d", tc.input, got, tc.wantExact)
+			}
+		})
 	}
 }
 

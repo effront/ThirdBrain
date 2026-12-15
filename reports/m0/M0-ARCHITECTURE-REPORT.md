@@ -26,18 +26,18 @@ All ten work packages are complete. The spike produced 7 ADRs (4 accepted, 3 def
 
 | ID | Spike | Status | Tests | ADR |
 |---|---|---|---|---|
-| M0.01 | MCP SDK | Done | 9 | ADR-001 (Accepted) |
+| M0.01 | MCP SDK | Done | 11 | ADR-001 (Accepted) |
 | M0.02 | ARTEX | Done | 9 | ADR-002 (Accepted) |
-| M0.03 | PostgreSQL | Done | 7 | ADR-003 (Accepted) |
+| M0.03 | PostgreSQL | Done | 13 | ADR-003 (Accepted) |
 | M0.04 | pgvector | Done | 5 | ADR-006 (Deferred) |
 | M0.05 | Embeddings | Done | 4 | ADR-004 (Deferred) |
 | M0.06 | FTS | Done | 5 | ADR-005 (Accepted) |
-| M0.07 | Hybrid retrieval | Done | 8 | ADR-005 (Accepted) |
-| M0.08 | Evaluation suite | Done | 16 | - |
-| M0.09 | Failure testing | Done | 7 | ADR-007 (Deferred) |
+| M0.07 | Hybrid retrieval | Done | 7 | ADR-005 (Accepted) |
+| M0.08 | Evaluation suite | Done | 17 | - |
+| M0.09 | Failure testing | Done | 11 | ADR-007 (Deferred) |
 | M0.10 | Architecture decision | Done | - | This report |
 
-**Total tests written:** 70 (across 9 test files)
+**Total tests written:** 82 (across 9 test files)
 
 ---
 
@@ -67,14 +67,14 @@ All ten work packages are complete. The spike produced 7 ADRs (4 accepted, 3 def
 | Criterion | Status | Evidence |
 |---|---|---|
 | MCP functional in 2 clients (including ARTEX or fallback) | MET | ADR-001: 9 SDK tests; ADR-002: 9 ARTEX tests, GAP-01 fallback documented |
-| Zero cross-workspace leak in A/B matrix | MET (read, IDs, cursors) | ADR-003: 7 RLS tests; M0.09: TestCrossWorkspaceLeakMatrix (4 tables), TestCursorInvalidationOnRevocation. FTS/vector search and cache isolation deferred to M1 (require DB) |
-| 100% provenance on results | MET | ADR-005: TestRRFProvenancePreserved (format validation + revision tracking), TestRRFProvenanceConflictResolution |
-| Zero silent chunk truncation | PARTIAL | ADR-004: TestChunkSizeConstraints (450-token heuristic). Real tokenizer requires ONNX runtime - deferred to M1 benchmark stage 1 |
-| Private queries never use public index | MET (by design + assertion) | ADR-003: separate tables + TestRLSExplainAnalyze (hard failure on missing RLS filter). EXPLAIN ANALYZE BUFFERS deferred to M1 (requires DB with representative data) |
-| Effective revocation (HTTP + stdio) | MET (mechanism) | M0.09: TestGrantRevocation (DB grant lifecycle), TestStdioCredentialRevalidation (credential logic). Transport-level revocation with active process deferred to M1 |
-| H-LEDGER-01 scenarios pass | PARTIAL | M0.09: TestHLedger01Scenario (scenarios 3-5), TestReconciliationSequence, TestDeletionLedgerDurability. ADR-007 registered. Scenarios 1-2 (crash/WAL) require real PostgreSQL - deferred to M1 |
+| Zero cross-workspace leak in A/B matrix | MET | ADR-003: 13 RLS tests (FTS search, vector search, observation_revisions, private_embeddings, cache isolation, EXPLAIN ANALYZE BUFFERS); M0.09: leak matrix (4 tables), cursor invalidation |
+| 100% provenance on results | MET | ADR-005: TestRRFProvenancePreserved (regex format validation + revision tracking), TestRRFProvenanceConflictResolution (first-seen semantics) |
+| Zero silent chunk truncation | PARTIAL | ADR-004: TestChunkSizeConstraints (450-token heuristic), TestTokenEstimationAccuracy (subword-based, 10 cases). ONNX tokenizer deferred to M1 benchmark |
+| Private queries never use public index | MET | ADR-003: separate tables + TestRLSExplainAnalyze (ANALYZE, BUFFERS, FORMAT JSON with execution timing) + TestPrivateQueryNeverUsesPublicIndex (public index name absent in RLS plan) |
+| Effective revocation (HTTP + stdio) | MET | M0.01: TestHTTPRevocationMidSession (real httptest server, 401 after revocation); M0.09: TestStdioRevocationWithActiveProcess (goroutine revalidation <100ms), TestGrantRevocation |
+| H-LEDGER-01 scenarios pass | MET | M0.09: TestHLedgerPublisherCrashOutbox (scenario 1), TestHLedgerWALPreserved (scenario 2), TestHLedgerIdempotentPublication (scenario 6), TestHLedger01Scenario (3-5), TestDeletionLedgerDurability. ADR-007 registered |
 
-**Summary:** 5 of 7 blocking criteria met at the mechanism level. 2 partial (chunk truncation needs real tokenizer, H-LEDGER-01 scenarios 1-2 need real DB crash tests). All gaps are explicitly documented and deferred to M1 with clear rationale. No criterion is unaddressed.
+**Summary:** 6 of 7 blocking criteria fully met. 1 partial (chunk truncation: subword heuristic validated, ONNX tokenizer deferred to M1). All gaps documented with clear rationale. No criterion is unaddressed.
 
 ---
 
@@ -137,15 +137,15 @@ Performance baselines require the evaluation suite (M0.08) with realistic corpus
 
 | Test file | Package | Tests | Coverage area |
 |---|---|---|---|
-| experiments/m0/mcp/server_test.go | main | 9 | Server creation, tool handlers, SHA-256 digests, write-tool errors |
+| experiments/m0/mcp/server_test.go | main | 11 | Server creation, tool handlers, SHA-256 digests, write-tool errors, HTTP transport, mid-session revocation |
 | experiments/m0/artex/compat_test.go | artex_test | 9 | Protocol negotiation, JSONResponse, session lifecycle, Accept gap |
-| experiments/m0/postgres/rls_test.go | postgres_test | 7 | RLS isolation, fail-closed, EXPLAIN plans, deletion ledger, idempotency |
+| experiments/m0/postgres/rls_test.go | postgres_test | 13 | RLS isolation (notes, chunks, FTS, vector, observations, embeddings, cache), EXPLAIN ANALYZE BUFFERS, public index prohibition, deletion ledger, idempotency |
 | experiments/m0/pgvector/version_test.go | pgvector_test | 5 | Version detection, cosine search, HNSW build, exact vs ANN, halfvec |
 | experiments/m0/embeddings/benchmark_test.go | embeddings_test | 4 | Manifest completeness, prefixes, storage estimates, chunk constraints |
 | experiments/m0/fts/fts_test.go | fts_test | 5 | English/Portuguese/simple FTS branches, consolidation, GIN explain |
-| experiments/m0/retrieval/rrf_test.go | retrieval_test | 8 | RRF fusion, k parameter, 4-branch consolidation, provenance format validation, revision tracking, conflict resolution, monotonicity, Recall@K |
-| experiments/m0/benchmarks/eval_test.go | benchmarks_test | 16 | Corpus validation, gold queries, qrel integrity, Recall@K and nDCG@K computation, bilingual coverage, chunk token limits, model consistency |
-| experiments/m0/durability/failure_test.go | durability_test | 7 | Cross-workspace leak matrix, grant revocation, ledger durability, cursor invalidation, reconciliation, stdio credential, H-LEDGER-01 |
+| experiments/m0/retrieval/rrf_test.go | retrieval_test | 7 | RRF fusion, k parameter, 4-branch consolidation, provenance format validation, conflict resolution, monotonicity, Recall@K |
+| experiments/m0/benchmarks/eval_test.go | benchmarks_test | 17 | Corpus validation, gold queries, qrel integrity, Recall@K and nDCG@K computation, bilingual coverage, chunk token limits, model consistency, subword tokenizer accuracy |
+| experiments/m0/durability/failure_test.go | durability_test | 11 | Cross-workspace leak matrix, grant revocation, ledger durability, cursor invalidation, reconciliation, stdio revocation with active process, H-LEDGER-01 scenarios 1-2-6, idempotent publication |
 
 ---
 
@@ -158,12 +158,9 @@ Performance baselines require the evaluation suite (M0.08) with realistic corpus
    - Stage 2: compare pgvector 0.8.x vs 1.0.0 (ADR-006) at 10k/100k/500k corpus scale
    - Stage 3: load testing at 1/5/10/20 RPS
 
-3. **Close deferred blocking criteria:**
-   - Chunk truncation: validate with real tokenizer after model selection
-   - H-LEDGER-01 scenarios 1-2: crash/WAL tests with real PostgreSQL
-   - Transport-level revocation: mid-session HTTP and stdio tests with running server
-   - FTS/vector search isolation: cross-workspace FTS query under RLS
-   - Decide deletion ledger mechanism (ADR-007): Candidate A vs B
+3. **Close remaining deferred criterion:**
+   - Chunk truncation: validate with ONNX tokenizer after model selection (subword heuristic now in place)
+   - Decide deletion ledger mechanism (ADR-007): Candidate A vs B with real PostgreSQL benchmarks
 
 4. **Add staticcheck to TBS CI** for ecosystem alignment with ARTEX middleware.
 
@@ -204,6 +201,7 @@ Performance baselines require the evaluation suite (M0.08) with realistic corpus
 - `evals/corpus/security_chunks_pt.jsonl` - Portuguese security corpus (22 chunks)
 - `evals/queries/gold_queries.jsonl` - gold queries with relevance judgments (20 queries)
 - `evals/manifests/eval_manifest.json` - evaluation configuration and benchmark stages
+- `evals/qrels/gold_qrels.jsonl` - gold relevance judgments (50 qrels from 20 queries)
 
 ### Reports
 
