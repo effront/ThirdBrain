@@ -1,0 +1,43 @@
+# Third Brain Sec - Development profile
+# PRD 12.1: Dev profile with localhost postgres, auth mode dev,
+# sensible defaults. No client data.
+
+profile: dev
+
+mcp:
+  transport: streamable-http
+  path: /mcp
+  bind: 127.0.0.1:8080
+  max_response_bytes: 32768
+
+auth:
+  mode: dev
+
+storage:
+  # In dev profile, postgres_dsn_file is optional.
+  # Set THIRDBRAIN_DEV_DSN or point to a local file:
+  # postgres_dsn_file: /tmp/dev-postgres-dsn
+  object_store: private
+
+retrieval:
+  mode: hybrid
+  top_k_default: 8
+  top_k_max: 20
+  embedding_provider: local
+  query_deadline_ms: 3000
+
+ingestion:
+  concurrency: 2
+  max_attempts: 5
+  egress: approved_sources_only
+
+privacy:
+  log_query_content: false
+  log_result_content: false
+  audit_retention_days: 180
+
+memory:
+  agent_notes:
+    review_required: true
+    include_unreviewed_in_context: false
+    auto_promote: false

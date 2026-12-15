@@ -1,0 +1,77 @@
+# Third Brain Sec - Production private profile
+# PRD 12.1: Single-node production deployment.
+# PRD 12.2: Reference configuration for production-private.
+#
+# IMPORTANT: Secrets come from files or runtime mechanisms,
+# never from shell expansion in config strings (PRD 12.2).
+
+profile: production-private
+
+mcp:
+  # Streamable HTTP transport (PRD 9.1).
+  transport: streamable-http
+  # MCP endpoint path.
+  path: /mcp
+  # Bind to a private network interface - never expose to the public internet.
+  # Replace with the actual private interface address.
+  bind: private-interface
+  # Maximum MCP response size in bytes (PRD 9.3).
+  max_response_bytes: 32768
+
+auth:
+  # OIDC for remote MCP access (PRD 9.1).
+  # For stdio local access, use mode: stdio with credential_file.
+  mode: oidc
+  # OIDC issuer URL. Set via THIRDBRAIN_AUTH_ISSUER env var or here.
+  issuer: ""
+  # MCP resource URI used as the token audience (PRD E15).
+  # Must be the canonical identifier of this MCP resource.
+  # Example: https://tbs.internal.example/mcp
+  audience: ""
+
+storage:
+  # Path to the file containing the Postgres DSN.
+  # The file should be mounted from a secrets manager or runtime secret
+  # mechanism (e.g., /run/secrets/postgres_dsn in Docker).
+  # NEVER put the DSN directly in this config file.
+  postgres_dsn_file: /run/secrets/postgres_dsn
+  # Object storage backend: private (local volume) or s3.
+  object_store: private
+
+retrieval:
+  # Hybrid retrieval combines lexical (FTS) and semantic (vector) search
+  # with Reciprocal Rank Fusion (PRD 7.2).
+  mode: hybrid
+  # Default number of results per query (PRD 12.2).
+  top_k_default: 8
+  # Maximum allowed top_k value (PRD 12.2).
+  top_k_max: 20
+  # Embedding provider: local (CPU/ONNX) by default (PRD ADR-004).
+  embedding_provider: local
+  # Retrieval deadline in milliseconds (PRD 9.3).
+  query_deadline_ms: 3000
+
+ingestion:
+  # Number of concurrent ingestion workers (PRD 12.2).
+  concurrency: 2
+  # Maximum retry attempts per ingestion job (PRD 12.2).
+  max_attempts: 5
+  # Egress policy: approved_sources_only restricts outbound connections
+  # to registered sources (PRD 10).
+  egress: approved_sources_only
+
+privacy:
+  # Do not log query or result content by default (PRD 10.1, 12.2).
+  log_query_content: false
+  log_result_content: false
+  # Audit metadata retention in days (PRD 10.1).
+  audit_retention_days: 180
+
+memory:
+  agent_notes:
+    # Agent notes require human review before appearing in context (PRD 6.1, E02).
+    review_required: true
+    # Unreviewed agent notes are excluded from get_context by default.
+    include_unreviewed_in_context: false
+    # No automatic promotion of agent notes.
+    auto_promote: false
