@@ -310,7 +310,7 @@ func TestRLSExplainAnalyze(t *testing.T) {
 
 	for _, q := range queries {
 		t.Run(q.name, func(t *testing.T) {
-			rows, err := tx.Query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + q.query)
+			rows, err := tx.Query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + q.query) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 			if err != nil {
 				t.Fatalf("explain %s: %v", q.name, err)
 			}
@@ -387,7 +387,7 @@ func TestPrivateQueryNeverUsesPublicIndex(t *testing.T) {
 
 	for _, pt := range privateTables {
 		t.Run(pt.name, func(t *testing.T) {
-			rows, err := tx.Query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + pt.query)
+			rows, err := tx.Query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + pt.query) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 			if err != nil {
 				t.Fatalf("EXPLAIN for %s failed: %v", pt.name, err)
 			}
@@ -523,13 +523,6 @@ func TestIdempotencyKeyConstraint(t *testing.T) {
 	}
 
 	t.Log("idempotency key uniqueness constraint enforced")
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }
 
 func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {

@@ -98,7 +98,7 @@ func projectRoot(t *testing.T) string {
 // loadCorpusJSONL loads and parses a corpus JSONL file.
 func loadCorpusJSONL(t *testing.T, path string) []CorpusChunk {
 	t.Helper()
-	f, err := os.Open(path)
+	f, err := os.Open(path) // nosemgrep: go.lang.security.audit.path-traversal
 	if err != nil {
 		t.Fatalf("failed to open corpus file %s: %v", path, err)
 	}
@@ -131,7 +131,7 @@ func loadCorpusJSONL(t *testing.T, path string) []CorpusChunk {
 // loadGoldQueries loads and parses a gold queries JSONL file.
 func loadGoldQueries(t *testing.T, path string) []GoldQuery {
 	t.Helper()
-	f, err := os.Open(path)
+	f, err := os.Open(path) // nosemgrep: go.lang.security.audit.path-traversal
 	if err != nil {
 		t.Fatalf("failed to open queries file %s: %v", path, err)
 	}
@@ -793,7 +793,7 @@ func TestEvalManifestValid(t *testing.T) {
 	root := projectRoot(t)
 	path := filepath.Join(root, "evals", "manifests", "eval_manifest.json")
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // nosemgrep: go.lang.security.audit.path-traversal
 	if err != nil {
 		t.Fatalf("failed to read eval manifest: %v", err)
 	}
@@ -1035,7 +1035,7 @@ func TestModelManifestConsistency(t *testing.T) {
 	root := projectRoot(t)
 	manifestPath := filepath.Join(root, "experiments", "m0", "embeddings", "model_manifests.json")
 
-	data, err := os.ReadFile(manifestPath)
+	data, err := os.ReadFile(manifestPath) // nosemgrep: go.lang.security.audit.path-traversal
 	if err != nil {
 		t.Fatalf("failed to read model manifests: %v", err)
 	}
@@ -1075,7 +1075,7 @@ func TestModelManifestConsistency(t *testing.T) {
 
 	// Verify eval manifest model candidates match.
 	evalPath := filepath.Join(root, "evals", "manifests", "eval_manifest.json")
-	evalData, err := os.ReadFile(evalPath)
+	evalData, err := os.ReadFile(evalPath) // nosemgrep: go.lang.security.audit.path-traversal
 	if err != nil {
 		t.Fatalf("failed to read eval manifest: %v", err)
 	}

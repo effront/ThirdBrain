@@ -178,13 +178,13 @@ func TestFTSSimpleUnaccentBranch(t *testing.T) {
 
 	for _, q := range queries {
 		t.Run(q.name, func(t *testing.T) {
-			tsQuery := fmt.Sprintf("to_tsquery('simple_unaccent', '%s')", strings.ReplaceAll(q.query, "-", " & "))
+			tsQuery := fmt.Sprintf("to_tsquery('simple_unaccent', '%s')", strings.ReplaceAll(q.query, "-", " & ")) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 
 			rows, err := db.Query(fmt.Sprintf(`
 				SELECT ordinal, body, ts_rank(tsv_simple, q) AS rank
 				FROM public_chunks, %s q
 				WHERE tsv_simple @@ q
-				ORDER BY rank DESC`, tsQuery))
+				ORDER BY rank DESC`, tsQuery)) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 			if err != nil {
 				t.Fatalf("simple_unaccent FTS for %q: %v", q.query, err)
 			}

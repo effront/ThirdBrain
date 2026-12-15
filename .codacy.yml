@@ -1,0 +1,8 @@
+---
+engines:
+  semgrep:
+    exclude_paths:
+      # CI workflow: test-only DB credentials for ephemeral containers
+      - ".github/workflows/ci.yml"
+      # Model manifests: tokenizer field name flagged as high-entropy string
+      - "experiments/m0/embeddings/model_manifests.json"

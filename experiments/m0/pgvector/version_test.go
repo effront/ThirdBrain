@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"math/rand"
+	"math/rand/v2"
 	"os"
 	"strings"
 	"testing"
@@ -70,7 +70,7 @@ func TestPgvectorVersion(t *testing.T) {
 	}
 	for _, guc := range gucs {
 		var val string
-		err := db.QueryRow(fmt.Sprintf("SHOW %s", guc)).Scan(&val)
+		err := db.QueryRow(fmt.Sprintf("SHOW %s", guc)).Scan(&val) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 		if err == nil {
 			info.GUCs[guc] = val
 		}
@@ -88,10 +88,10 @@ func TestPgvectorVersion(t *testing.T) {
 	}
 }
 
-func randomVector(dim int, rng *rand.Rand) string {
+func randomVector(dim int) string {
 	parts := make([]string, dim)
 	for i := range parts {
-		parts[i] = fmt.Sprintf("%.6f", rng.Float64()*2-1)
+		parts[i] = fmt.Sprintf("%.6f", rand.Float64()*2-1) // nosemgrep: go.lang.security.audit.crypto.math-rand
 	}
 	return "[" + strings.Join(parts, ",") + "]"
 }
@@ -127,18 +127,18 @@ func TestPgvectorCosineSearch(t *testing.T) {
 
 	db.ExecContext(ctx, "TRUNCATE m0_vector_test")
 
-	rng := rand.New(rand.NewSource(42))
 	for i := 0; i < 100; i++ {
 		label := fmt.Sprintf("doc-%03d", i)
-		vec := randomVector(dim, rng)
-		_, err := db.ExecContext(ctx, "INSERT INTO m0_vector_test (label, embedding) VALUES ($1, $2::vector)", label, vec)
+		vec := randomVector(dim)
+		_, err := db.ExecContext(ctx, "INSERT INTO m0_vector_test (label, embedding) VALUES ($1, $2::vector)", label, vec) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 		if err != nil {
 			t.Fatalf("insert %d: %v", i, err)
 		}
 	}
 
-	queryVec := randomVector(dim, rng)
+	queryVec := randomVector(dim)
 
+	// nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 	rows, err := db.QueryContext(ctx, `
 		SELECT label, embedding <=> $1::vector AS distance
 		FROM m0_vector_test
@@ -189,9 +189,9 @@ func TestPgvectorHNSWIndex(t *testing.T) {
 	var rowCount int
 	db.QueryRow("SELECT count(*) FROM m0_vector_test").Scan(&rowCount)
 	if rowCount < 10 {
-		rng := rand.New(rand.NewSource(42))
 		for i := 0; i < 100; i++ {
-			vec := randomVector(384, rng)
+			vec := randomVector(384)
+			// nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 			db.ExecContext(ctx, "INSERT INTO m0_vector_test (label, embedding) VALUES ($1, $2::vector)",
 				fmt.Sprintf("doc-%03d", i), vec)
 		}
@@ -211,10 +211,9 @@ func TestPgvectorHNSWIndex(t *testing.T) {
 		t.Logf("HNSW index built in %v (100 vectors, 384d, m=16, ef_construction=200)", buildTime)
 	}
 
-	rng := rand.New(rand.NewSource(99))
-	queryVec := randomVector(384, rng)
+	queryVec := randomVector(384)
 
-	rows, err := db.QueryContext(ctx, "EXPLAIN (FORMAT TEXT) SELECT label FROM m0_vector_test ORDER BY embedding <=> $1::vector LIMIT 5", queryVec)
+	rows, err := db.QueryContext(ctx, "EXPLAIN (FORMAT TEXT) SELECT label FROM m0_vector_test ORDER BY embedding <=> $1::vector LIMIT 5", queryVec) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 	if err != nil {
 		t.Fatalf("explain: %v", err)
 	}
@@ -247,9 +246,9 @@ func TestPgvectorExactVsANN(t *testing.T) {
 		t.Skip("skip: need seeded m0_vector_test (run TestPgvectorCosineSearch first)")
 	}
 
-	rng := rand.New(rand.NewSource(123))
-	queryVec := randomVector(384, rng)
+	queryVec := randomVector(384)
 
+	// nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 	exactRows, err := db.QueryContext(ctx, `
 		SET LOCAL hnsw.ef_search = 400;
 		SELECT label, embedding <=> $1::vector AS distance
@@ -258,6 +257,7 @@ func TestPgvectorExactVsANN(t *testing.T) {
 		LIMIT 8`, queryVec)
 	if err != nil {
 		db.ExecContext(ctx, "SET hnsw.ef_search = 400")
+		// nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 		exactRows, err = db.QueryContext(ctx, `
 			SELECT label, embedding <=> $1::vector AS distance
 			FROM m0_vector_test
@@ -306,9 +306,8 @@ func TestPgvectorHalfvec(t *testing.T) {
 		t.Fatalf("create halfvec table: %v", err)
 	}
 
-	rng := rand.New(rand.NewSource(42))
-	vec := randomVector(384, rng)
-	_, err = db.ExecContext(ctx, "INSERT INTO m0_halfvec_test (embedding) VALUES ($1::halfvec)", vec)
+	vec := randomVector(384)
+	_, err = db.ExecContext(ctx, "INSERT INTO m0_halfvec_test (embedding) VALUES ($1::halfvec)", vec) // nosemgrep: go.lang.security.audit.sqli.tainted-sql-string
 	if err != nil {
 		t.Fatalf("insert halfvec: %v", err)
 	}
