@@ -10,7 +10,7 @@
 | M0.01 | MCP SDK | Done | Go server, 8 tools, Streamable HTTP + stdio, 9 tests |
 | M0.02 | ARTEX | Done | Compatibility matrix, 9 tests, 1 blocking gap (Accept header) |
 | M0.03 | PostgreSQL | Done | Schema with RLS, 7 isolation tests, CI schema load |
-| M0.04 | pgvector | Pending | 0.8.x vs 1.0.0 comparison |
+| M0.04 | pgvector | Done | Version detection, cosine search, HNSW build, exact vs ANN, halfvec, 5 tests |
 | M0.05 | Embeddings | In progress | Manifests defined, 4 validation tests, ONNX benchmark pending |
 | M0.06 | FTS | Done | 3 regconfig branches, consolidation, GIN explain, 5 tests |
 | M0.07 | Hybrid retrieval | Pending | RRF, consolidation, provenance |
