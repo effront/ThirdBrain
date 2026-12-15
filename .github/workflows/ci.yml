@@ -73,17 +73,17 @@ jobs:
         image: pgvector/pgvector:0.8.0-pg17
         env:
           POSTGRES_DB: thirdbrain_test
-          POSTGRES_USER: thirdbrain
-          POSTGRES_PASSWORD: thirdbrain_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci
         options: >-
-          --health-cmd "pg_isready -U thirdbrain -d thirdbrain_test"
+          --health-cmd "pg_isready -U postgres -d thirdbrain_test"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 5
         ports:
           - 5432:5432
     env:
-      THIRDBRAIN_TEST_DSN: "postgres://thirdbrain:thirdbrain_ci@127.0.0.1:5432/thirdbrain_test?sslmode=disable"
+      THIRDBRAIN_TEST_DSN: "postgres://postgres:postgres_ci@127.0.0.1:5432/thirdbrain_test?sslmode=disable"
     steps:
       - name: Checkout (SHA-256)
         env:
@@ -99,7 +99,18 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
+      - name: Load schema
+        env:
+          PGHOST: "127.0.0.1"
+          PGPORT: "5432"
+          PGUSER: "postgres"
+          PGPASSWORD: "postgres_ci"
+          PGDATABASE: "thirdbrain_test"
+        run: psql -f experiments/m0/postgres/001_baseline.sql
+
       - name: Run tests
+        env:
+          THIRDBRAIN_TEST_DSN: ${{ env.THIRDBRAIN_TEST_DSN }}
         run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
 
       - name: Upload coverage

@@ -9,7 +9,7 @@
 |---|---|---|---|
 | M0.01 | MCP SDK | Done | Go server, 8 tools, Streamable HTTP + stdio, 9 tests |
 | M0.02 | ARTEX | Done | Compatibility matrix, 9 tests, 1 blocking gap (Accept header) |
-| M0.03 | PostgreSQL | Pending | Schema with RLS, corpora separation |
+| M0.03 | PostgreSQL | Done | Schema with RLS, 7 isolation tests, CI schema load |
 | M0.04 | pgvector | Pending | 0.8.x vs 1.0.0 comparison |
 | M0.05 | Embeddings | Pending | Model comparison |
 | M0.06 | FTS | Pending | Three regconfig branches |
