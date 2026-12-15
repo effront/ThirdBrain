@@ -1343,10 +1343,10 @@ type PublishResult struct {
 
 // DeletionPublisher tracks published deletion events by idempotency key.
 type DeletionPublisher struct {
-	mu        sync.Mutex
-	published map[string]PublishResult // key -> result
-	payloads  map[string]string       // key -> payload hash
-	sideEffects int                   // counter for side effects
+	mu          sync.Mutex
+	published   map[string]PublishResult // key -> result
+	payloads    map[string]string        // key -> payload hash
+	sideEffects int                      // counter for side effects
 }
 
 // newDeletionPublisher creates a new DeletionPublisher.

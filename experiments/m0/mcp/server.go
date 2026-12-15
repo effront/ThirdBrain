@@ -157,14 +157,14 @@ type GetContextInput struct {
 }
 
 type ContextItem struct {
-	Kind         string  `json:"kind"`
-	ID           string  `json:"id"`
-	AuthorKind   string  `json:"author_kind"`
-	ReviewStatus string  `json:"review_status"`
-	TrustTier    string  `json:"trust_tier"`
-	Body         string  `json:"body"`
-	CreatedAt    string  `json:"created_at"`
-	Truncated    bool    `json:"truncated"`
+	Kind         string `json:"kind"`
+	ID           string `json:"id"`
+	AuthorKind   string `json:"author_kind"`
+	ReviewStatus string `json:"review_status"`
+	TrustTier    string `json:"trust_tier"`
+	Body         string `json:"body"`
+	CreatedAt    string `json:"created_at"`
+	Truncated    bool   `json:"truncated"`
 }
 
 type GetContextOutput struct {
@@ -185,13 +185,13 @@ type ListObservationsInput struct {
 }
 
 type ObservationItem struct {
-	ObservationID   string `json:"observation_id"`
-	ExternalID      string `json:"external_id"`
-	Producer        string `json:"producer"`
-	Kind            string `json:"kind"`
-	ReviewStatus    string `json:"review_status"`
-	RevisionNumber  int    `json:"revision_number"`
-	ObservedAt      string `json:"observed_at"`
+	ObservationID  string `json:"observation_id"`
+	ExternalID     string `json:"external_id"`
+	Producer       string `json:"producer"`
+	Kind           string `json:"kind"`
+	ReviewStatus   string `json:"review_status"`
+	RevisionNumber int    `json:"revision_number"`
+	ObservedAt     string `json:"observed_at"`
 }
 
 type ListObservationsOutput struct {
@@ -291,7 +291,7 @@ func handleSearch(_ context.Context, _ *mcp.CallToolRequest, input SearchInput) 
 				SourceKind:  "documentation",
 				TrustTier:   "curated",
 				RetrievedAt: fixtureTime,
-				PublishedAt:  nil,
+				PublishedAt: nil,
 				Rank:        1,
 				Truncated:   false,
 			},

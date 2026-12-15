@@ -37,9 +37,9 @@ func testDB(t *testing.T) *sql.DB {
 }
 
 type pgvectorInfo struct {
-	Version      string `json:"version"`
-	DefaultType  string `json:"default_type"`
-	HalfvecAvail bool   `json:"halfvec_available"`
+	Version      string            `json:"version"`
+	DefaultType  string            `json:"default_type"`
+	HalfvecAvail bool              `json:"halfvec_available"`
 	GUCs         map[string]string `json:"gucs"`
 }
 

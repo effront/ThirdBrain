@@ -947,10 +947,10 @@ func TestTokenEstimation(t *testing.T) {
 		text       string
 		wantTokens int
 	}{
-		{"hello world", 2},            // 2 short words -> 2 tokens
-		{"one two three four", 4},     // 4 short words -> 4 tokens
-		{"", 0},                       // empty -> 0 tokens
-		{"single", 1},                 // 1 short word -> 1 token
+		{"hello world", 2},        // 2 short words -> 2 tokens
+		{"one two three four", 4}, // 4 short words -> 4 tokens
+		{"", 0},                   // empty -> 0 tokens
+		{"single", 1},             // 1 short word -> 1 token
 	}
 
 	for _, tt := range tests {
