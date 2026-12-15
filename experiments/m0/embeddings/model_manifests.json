@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "M0.05 embedding model comparison manifests per PRD ADR-004",
+  "candidates": [
+    {
+      "id": "multilingual-e5-small",
+      "hf_repo": "intfloat/multilingual-e5-small",
+      "revision": "main",
+      "license": "MIT",
+      "dimension": 384,
+      "tokenizer": "xlm-roberta",
+      "max_seq_length": 512,
+      "pooling": "mean",
+      "vector_normalization": "l2_normalize",
+      "distance_metric": "cosine",
+      "query_prefix": "query: ",
+      "document_prefix": "passage: ",
+      "languages": ["pt", "en", "multilingual"],
+      "onnx_available": true,
+      "parameters_m": 118,
+      "estimated_ram_mb": 450,
+      "notes": "Baseline candidate. Smallest footprint, 384d keeps pgvector index compact."
+    },
+    {
+      "id": "multilingual-e5-base",
+      "hf_repo": "intfloat/multilingual-e5-base",
+      "revision": "main",
+      "license": "MIT",
+      "dimension": 768,
+      "tokenizer": "xlm-roberta",
+      "max_seq_length": 512,
+      "pooling": "mean",
+      "vector_normalization": "l2_normalize",
+      "distance_metric": "cosine",
+      "query_prefix": "query: ",
+      "document_prefix": "passage: ",
+      "languages": ["pt", "en", "multilingual"],
+      "onnx_available": true,
+      "parameters_m": 278,
+      "estimated_ram_mb": 1100,
+      "notes": "Mid-tier candidate. 768d doubles vector storage vs small. Better recall expected."
+    },
+    {
+      "id": "bge-m3",
+      "hf_repo": "BAAI/bge-m3",
+      "revision": "main",
+      "license": "MIT",
+      "dimension": 1024,
+      "tokenizer": "xlm-roberta",
+      "max_seq_length": 8192,
+      "pooling": "cls",
+      "vector_normalization": "l2_normalize",
+      "distance_metric": "cosine",
+      "query_prefix": "",
+      "document_prefix": "",
+      "languages": ["pt", "en", "multilingual"],
+      "onnx_available": true,
+      "parameters_m": 568,
+      "estimated_ram_mb": 2200,
+      "notes": "Highest capacity candidate. 1024d, 8192 token window. Dense, sparse and colbert modes. Only dense evaluated in M0."
+    }
+  ],
+  "comparison_criteria": {
+    "quality": ["recall_at_8", "ndcg_at_8"],
+    "performance": ["embedding_latency_ms_p50", "embedding_latency_ms_p95", "throughput_docs_per_sec"],
+    "resource": ["ram_mb", "vector_storage_per_500k_gb", "hnsw_index_build_time_s"],
+    "compatibility": ["pt_br_quality", "en_quality", "mixed_language_quality", "identifier_preservation"]
+  },
+  "chunk_size_constraints": {
+    "rule": "max_tokens = model.max_seq_length - heading_prefix_margin",
+    "heading_prefix_margin": 62,
+    "multilingual_e5_small_max_chunk_tokens": 450,
+    "multilingual_e5_base_max_chunk_tokens": 450,
+    "bge_m3_max_chunk_tokens": 450,
+    "note": "Even though BGE-M3 supports 8192 tokens, chunk size is kept uniform across models for fair comparison. Production chunk size TBD after M0.05 quality evaluation."
+  }
+}

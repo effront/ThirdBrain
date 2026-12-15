@@ -11,7 +11,7 @@
 | M0.02 | ARTEX | Done | Compatibility matrix, 9 tests, 1 blocking gap (Accept header) |
 | M0.03 | PostgreSQL | Done | Schema with RLS, 7 isolation tests, CI schema load |
 | M0.04 | pgvector | Pending | 0.8.x vs 1.0.0 comparison |
-| M0.05 | Embeddings | Pending | Model comparison |
+| M0.05 | Embeddings | In progress | Manifests defined, 4 validation tests, ONNX benchmark pending |
 | M0.06 | FTS | Pending | Three regconfig branches |
 | M0.07 | Hybrid retrieval | Pending | RRF, consolidation, provenance |
 | M0.08 | Evaluation suite | Pending | Gold set PT/EN |
