@@ -13,7 +13,7 @@
 | M0.04 | pgvector | Done | Version detection, cosine search, HNSW build, exact vs ANN, halfvec, 5 tests |
 | M0.05 | Embeddings | In progress | Manifests defined, 4 validation tests, ONNX benchmark pending |
 | M0.06 | FTS | Done | 3 regconfig branches, consolidation, GIN explain, 5 tests |
-| M0.07 | Hybrid retrieval | Pending | RRF, consolidation, provenance |
+| M0.07 | Hybrid retrieval | Done | RRF fusion, 4-branch consolidation, provenance, Recall@K, 6 tests |
 | M0.08 | Evaluation suite | Pending | Gold set PT/EN |
 | M0.09 | Failure testing | Pending | Isolation, revocation, H-LEDGER-01 |
 | M0.10 | Architecture decision | Pending | Final ADRs |
