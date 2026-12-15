@@ -322,10 +322,12 @@ func TestRLSExplainAnalyze(t *testing.T) {
 				rows.Scan(&plan)
 			}
 
-			if !strings.Contains(plan, "thirdbrain.workspace_id") &&
-				!strings.Contains(plan, "workspace_isolation") &&
-				!strings.Contains(plan, "SubPlan") {
-				t.Logf("WARN: plan for %s may not show RLS filter explicitly (depends on PG version)", q.name)
+			hasRLSFilter := strings.Contains(plan, "thirdbrain.workspace_id") ||
+				strings.Contains(plan, "workspace_isolation") ||
+				strings.Contains(plan, "SubPlan") ||
+				strings.Contains(plan, "Security Barrier")
+			if !hasRLSFilter {
+				t.Errorf("plan for %s missing RLS filter: private query must show workspace isolation in plan", q.name)
 			}
 
 			t.Logf("%s plan: %s", q.name, plan[:min(len(plan), 200)])

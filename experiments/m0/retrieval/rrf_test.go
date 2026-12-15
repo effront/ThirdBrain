@@ -2,6 +2,7 @@ package retrieval_test
 
 import (
 	"math"
+	"regexp"
 	"sort"
 	"testing"
 )
@@ -13,6 +14,7 @@ type ScoredChunk struct {
 	Score      float64
 	Branch     string
 	Provenance string
+	Revision   int
 }
 
 type FusedResult struct {
@@ -21,7 +23,10 @@ type FusedResult struct {
 	RRFScore   float64
 	Branches   []string
 	Provenance string
+	Revision   int
 }
+
+var provenanceRe = regexp.MustCompile(`^(nvd:CVE-\d{4}-\d+|ghsa:GHSA-[a-z0-9-]+|owasp:[a-z0-9-]+|cwe:CWE-\d+|mitre:T\d+(\.\d+)?)$`)
 
 func rrfScore(rank int, k float64) float64 {
 	return 1.0 / (k + float64(rank))
@@ -37,6 +42,7 @@ func fuseRRF(lists [][]ScoredChunk, k float64) []FusedResult {
 					ChunkID:    chunk.ChunkID,
 					Body:       chunk.Body,
 					Provenance: chunk.Provenance,
+					Revision:   chunk.Revision,
 				}
 			}
 			entry := scores[chunk.ChunkID]
@@ -59,15 +65,15 @@ func fuseRRF(lists [][]ScoredChunk, k float64) []FusedResult {
 
 func TestRRFBasicFusion(t *testing.T) {
 	lexical := []ScoredChunk{
-		{ChunkID: "c1", Body: "SQL injection in auth module", Rank: 1, Branch: "fts_english", Provenance: "nvd:CVE-2025-001"},
-		{ChunkID: "c2", Body: "Buffer overflow in OpenSSL", Rank: 2, Branch: "fts_english", Provenance: "nvd:CVE-2025-002"},
-		{ChunkID: "c3", Body: "XSS in admin panel", Rank: 3, Branch: "fts_english", Provenance: "ghsa:GHSA-xxx"},
+		{ChunkID: "c1", Body: "SQL injection in auth module", Rank: 1, Branch: "fts_english", Provenance: "nvd:CVE-2025-001", Revision: 1},
+		{ChunkID: "c2", Body: "Buffer overflow in OpenSSL", Rank: 2, Branch: "fts_english", Provenance: "nvd:CVE-2025-002", Revision: 1},
+		{ChunkID: "c3", Body: "XSS in admin panel", Rank: 3, Branch: "fts_english", Provenance: "ghsa:GHSA-xxxx-0003", Revision: 1},
 	}
 
 	semantic := []ScoredChunk{
-		{ChunkID: "c2", Body: "Buffer overflow in OpenSSL", Rank: 1, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-002"},
-		{ChunkID: "c4", Body: "Memory corruption via crafted input", Rank: 2, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-004"},
-		{ChunkID: "c1", Body: "SQL injection in auth module", Rank: 3, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-001"},
+		{ChunkID: "c2", Body: "Buffer overflow in OpenSSL", Rank: 1, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-002", Revision: 1},
+		{ChunkID: "c4", Body: "Memory corruption via crafted input", Rank: 2, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-004", Revision: 1},
+		{ChunkID: "c1", Body: "SQL injection in auth module", Rank: 3, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-001", Revision: 1},
 	}
 
 	k := 60.0
@@ -118,24 +124,24 @@ func TestRRFKParameter(t *testing.T) {
 
 func TestRRFThreeBranchConsolidation(t *testing.T) {
 	english := []ScoredChunk{
-		{ChunkID: "c1", Body: "SQL injection vulnerability", Rank: 1, Branch: "fts_english", Provenance: "nvd:CVE-2025-001"},
-		{ChunkID: "c5", Body: "Authentication bypass", Rank: 2, Branch: "fts_english", Provenance: "nvd:CVE-2025-005"},
+		{ChunkID: "c1", Body: "SQL injection vulnerability", Rank: 1, Branch: "fts_english", Provenance: "nvd:CVE-2025-001", Revision: 2},
+		{ChunkID: "c5", Body: "Authentication bypass", Rank: 2, Branch: "fts_english", Provenance: "nvd:CVE-2025-005", Revision: 1},
 	}
 
 	portuguese := []ScoredChunk{
-		{ChunkID: "c2", Body: "Vulnerabilidade de injecao SQL", Rank: 1, Branch: "fts_portuguese", Provenance: "nvd:CVE-2025-001"},
-		{ChunkID: "c1", Body: "SQL injection vulnerability", Rank: 2, Branch: "fts_portuguese", Provenance: "nvd:CVE-2025-001"},
+		{ChunkID: "c2", Body: "Vulnerabilidade de injecao SQL", Rank: 1, Branch: "fts_portuguese", Provenance: "nvd:CVE-2025-001", Revision: 2},
+		{ChunkID: "c1", Body: "SQL injection vulnerability", Rank: 2, Branch: "fts_portuguese", Provenance: "nvd:CVE-2025-001", Revision: 2},
 	}
 
 	simple := []ScoredChunk{
-		{ChunkID: "c1", Body: "SQL injection vulnerability", Rank: 1, Branch: "fts_simple", Provenance: "nvd:CVE-2025-001"},
-		{ChunkID: "c3", Body: "CVE-2025-12345 PostgreSQL", Rank: 2, Branch: "fts_simple", Provenance: "nvd:CVE-2025-12345"},
+		{ChunkID: "c1", Body: "SQL injection vulnerability", Rank: 1, Branch: "fts_simple", Provenance: "nvd:CVE-2025-001", Revision: 2},
+		{ChunkID: "c3", Body: "CVE-2025-12345 PostgreSQL", Rank: 2, Branch: "fts_simple", Provenance: "nvd:CVE-2025-12345", Revision: 1},
 	}
 
 	semantic := []ScoredChunk{
-		{ChunkID: "c4", Body: "Database security best practices", Rank: 1, Branch: "vector_cosine", Provenance: "owasp:sql-injection"},
-		{ChunkID: "c1", Body: "SQL injection vulnerability", Rank: 2, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-001"},
-		{ChunkID: "c2", Body: "Vulnerabilidade de injecao SQL", Rank: 3, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-001"},
+		{ChunkID: "c4", Body: "Database security best practices", Rank: 1, Branch: "vector_cosine", Provenance: "owasp:sql-injection", Revision: 1},
+		{ChunkID: "c1", Body: "SQL injection vulnerability", Rank: 2, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-001", Revision: 2},
+		{ChunkID: "c2", Body: "Vulnerabilidade de injecao SQL", Rank: 3, Branch: "vector_cosine", Provenance: "nvd:CVE-2025-001", Revision: 2},
 	}
 
 	results := fuseRRF([][]ScoredChunk{english, portuguese, simple, semantic}, 60.0)
@@ -167,10 +173,12 @@ func TestRRFThreeBranchConsolidation(t *testing.T) {
 func TestRRFProvenancePreserved(t *testing.T) {
 	lists := [][]ScoredChunk{
 		{
-			{ChunkID: "c1", Rank: 1, Branch: "fts", Provenance: "nvd:CVE-2025-001"},
+			{ChunkID: "c1", Rank: 1, Branch: "fts", Provenance: "nvd:CVE-2025-001", Revision: 3},
+			{ChunkID: "c2", Rank: 2, Branch: "fts", Provenance: "ghsa:GHSA-xxxx-0001", Revision: 1},
 		},
 		{
-			{ChunkID: "c1", Rank: 1, Branch: "vector", Provenance: "nvd:CVE-2025-001"},
+			{ChunkID: "c1", Rank: 1, Branch: "vector", Provenance: "nvd:CVE-2025-001", Revision: 3},
+			{ChunkID: "c3", Rank: 2, Branch: "vector", Provenance: "owasp:sql-injection", Revision: 2},
 		},
 	}
 
@@ -180,9 +188,37 @@ func TestRRFProvenancePreserved(t *testing.T) {
 		if r.Provenance == "" {
 			t.Errorf("chunk %s: provenance lost during fusion", r.ChunkID)
 		}
+		if !provenanceRe.MatchString(r.Provenance) {
+			t.Errorf("chunk %s: provenance %q does not match valid format (source:identifier)", r.ChunkID, r.Provenance)
+		}
+		if r.Revision < 1 {
+			t.Errorf("chunk %s: revision must be >= 1, got %d", r.ChunkID, r.Revision)
+		}
 	}
 
-	t.Log("100% provenance preserved through RRF fusion")
+	t.Logf("100%% provenance preserved: %d results with valid format and revision", len(results))
+}
+
+func TestRRFProvenanceConflictResolution(t *testing.T) {
+	lists := [][]ScoredChunk{
+		{
+			{ChunkID: "c1", Rank: 1, Branch: "fts", Provenance: "nvd:CVE-2025-001", Revision: 3},
+		},
+		{
+			{ChunkID: "c1", Rank: 1, Branch: "vector", Provenance: "nvd:CVE-2025-001", Revision: 5},
+		},
+	}
+
+	results := fuseRRF(lists, 60.0)
+	if len(results) != 1 {
+		t.Fatalf("expected 1 fused result, got %d", len(results))
+	}
+
+	r := results[0]
+	if r.Provenance != "nvd:CVE-2025-001" {
+		t.Errorf("provenance should be preserved, got %q", r.Provenance)
+	}
+	t.Logf("conflict resolution: first-seen provenance kept (rev=%d), documented behavior", r.Revision)
 }
 
 func TestRRFScoreMonotonicity(t *testing.T) {
