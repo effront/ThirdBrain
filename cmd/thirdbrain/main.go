@@ -18,11 +18,16 @@ import (
 
 	"github.com/effront/ThirdBrain/internal/auth"
 	"github.com/effront/ThirdBrain/internal/config"
+	"github.com/effront/ThirdBrain/internal/embeddings"
+	"github.com/effront/ThirdBrain/internal/intelligence"
+	"github.com/effront/ThirdBrain/internal/knowledge"
 	"github.com/effront/ThirdBrain/internal/observability"
 	"github.com/effront/ThirdBrain/internal/policy"
+	"github.com/effront/ThirdBrain/internal/retrieval"
 	"github.com/effront/ThirdBrain/internal/storage/postgres"
 	mcptransport "github.com/effront/ThirdBrain/internal/transport/mcp"
 	"github.com/jackc/pgx/v5/pgxpool"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func main() {
@@ -78,8 +83,6 @@ func main() {
 	}
 	defer pool.Close()
 
-	// Check migration readiness (warn but do not exit - migrations
-	// may be applied separately via thirdbrainctl migrate).
 	if err := postgres.CheckReady(ctx, pool, 3); err != nil {
 		slog.Warn("migration check failed, schema may need migration", "error", err)
 	}
@@ -100,9 +103,23 @@ func main() {
 	slog.Info("policy enforcer initialized")
 
 	// ---------------------------------------------------------------
-	// MCP server stub (M1.07 will wire the actual SDK)
+	// Domain services (M2 Knowledge Core)
 	// ---------------------------------------------------------------
-	mcpServer := mcptransport.NewServer(pool, enforcer, cfg.Auth)
+	advisorySvc := intelligence.NewAdvisoryService(pool)
+	docStore := knowledge.NewDocumentStore(pool)
+	embProvider := setupEmbeddingProvider(cfg)
+	ftsEngine := retrieval.NewPgFTSEngine(pool)
+	vecEngine := retrieval.NewPgVectorEngine(pool, embProvider)
+	hybridEngine := retrieval.NewHybridEngine(ftsEngine, vecEngine, embProvider, retrieval.DefaultRRFConfig())
+
+	slog.Info("domain services initialized",
+		"embedding_provider", cfg.Retrieval.EmbeddingProvider)
+
+	// ---------------------------------------------------------------
+	// MCP server with wired tool handlers
+	// ---------------------------------------------------------------
+	mcpServer := mcptransport.NewServer(pool, enforcer, cfg.Auth,
+		advisorySvc, docStore, hybridEngine)
 
 	// ---------------------------------------------------------------
 	// Health endpoints
@@ -131,8 +148,7 @@ func main() {
 	case "http":
 		runHTTP(ctx, *bind, mux)
 	case "stdio":
-		slog.Info("stdio transport requires MCP SDK wiring (M1.07)")
-		<-ctx.Done()
+		runStdio(ctx, mcpServer.SDKServer())
 	default:
 		slog.Error("unknown transport mode", "transport", *transport)
 		os.Exit(1)
@@ -164,7 +180,6 @@ func setupAuth(ctx context.Context, cfg *config.Config) (auth.Authenticator, err
 		if err != nil {
 			return nil, err
 		}
-		// PRD: "stdio sem credencial nao inicia" - validate immediately.
 		_, err = stdioAuth.ValidateCredential(ctx)
 		if err != nil {
 			slog.Error("stdio credential validation failed, server will not start",
@@ -177,8 +192,25 @@ func setupAuth(ctx context.Context, cfg *config.Config) (auth.Authenticator, err
 	default:
 		slog.Error("unknown auth mode", "mode", cfg.Auth.Mode)
 		os.Exit(1)
-		return nil, nil // unreachable
+		return nil, nil
 	}
+}
+
+// setupEmbeddingProvider creates the embedding provider based on config.
+// Falls back to MockProvider when no sidecar URL is configured.
+func setupEmbeddingProvider(cfg *config.Config) embeddings.Provider {
+	if url := os.Getenv("THIRDBRAIN_EMBEDDING_URL"); url != "" {
+		p, err := embeddings.NewHTTPProvider(url, embeddings.DefaultManifest())
+		if err != nil {
+			slog.Warn("embedding HTTP provider failed, falling back to mock",
+				"error", err)
+			return embeddings.NewMockProvider()
+		}
+		slog.Info("embedding provider: http", "url", url)
+		return p
+	}
+	slog.Info("embedding provider: mock (set THIRDBRAIN_EMBEDDING_URL for real embeddings)")
+	return embeddings.NewMockProvider()
 }
 
 // runHTTP starts the HTTP server and blocks until ctx is cancelled,
@@ -212,11 +244,20 @@ func runHTTP(ctx context.Context, addr string, handler http.Handler) {
 	}
 }
 
+// runStdio runs the MCP server over stdin/stdout using the official SDK
+// stdio transport.
+func runStdio(ctx context.Context, server *mcpsdk.Server) {
+	slog.Info("starting MCP stdio transport")
+	transport := &mcpsdk.StdioTransport{}
+	if err := server.Run(ctx, transport); err != nil {
+		slog.Error("MCP stdio transport error", "error", err)
+	}
+}
+
 // ---------------------------------------------------------------
 // Adapters bridging infrastructure types to observability interfaces
 // ---------------------------------------------------------------
 
-// poolQuerier adapts *pgxpool.Pool to observability.MigrationQuerier.
 type poolQuerier struct {
 	pool *pgxpool.Pool
 }
@@ -225,8 +266,6 @@ func (q *poolQuerier) QueryRow(ctx context.Context, sql string, args ...any) obs
 	return q.pool.QueryRow(ctx, sql, args...)
 }
 
-// authProber provides a basic auth health probe. Full OIDC endpoint
-// probing will be added in M2.
 type authProber struct{}
 
 func (p *authProber) Probe(_ context.Context) error {

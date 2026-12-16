@@ -25,5 +25,18 @@ services:
       - "-c"
       - "log_statement=ddl"
 
+  embedding:
+    build: ./embedding-sidecar
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      MODEL_NAME: intfloat/multilingual-e5-small
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8090/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
 volumes:
   pgdata:
