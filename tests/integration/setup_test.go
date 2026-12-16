@@ -70,6 +70,7 @@ func dropAllTables(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 		"relationships",
 		"notes",
 		"evidence",
+		"advisories",
 		"private_embeddings",
 		"private_chunks",
 		"public_embeddings",
