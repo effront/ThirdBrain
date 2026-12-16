@@ -1,14 +1,15 @@
 ---
-engines:
-  semgrep:
-    exclude_paths:
-      # CI workflow: test-only DB credentials for ephemeral containers
-      - ".github/workflows/ci.yml"
-      # M0 spike: experimental test code, not production
-      - "experiments/"
-      # Model manifests: tokenizer field name flagged as high-entropy string
-      - "evals/"
-      # Integration tests: test infrastructure uses hardcoded table names
-      - "tests/integration/"
-      # Security policy: intentional PII (security contact email)
-      - "SECURITY.md"
+# Top-level exclude_paths applies to ALL Codacy engines.
+exclude_paths:
+  # CI workflow: test-only DB credentials for ephemeral containers
+  - ".github/workflows/ci.yml"
+  # M0 spike: experimental test code, not production
+  - "experiments/"
+  # Model manifests: tokenizer field name flagged as high-entropy string
+  - "evals/"
+  # Integration tests: test infrastructure uses hardcoded table names in constants
+  - "tests/integration/"
+  # Security policy: intentional PII (security contact email), markdown prose refs
+  - "SECURITY.md"
+  # SQL migration files: PostgreSQL DDL, not T-SQL (SET QUOTED_IDENTIFIER false positive)
+  - "migrations/"
