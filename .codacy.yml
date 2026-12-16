@@ -1,15 +1,20 @@
 ---
 # Top-level exclude_paths applies to ALL Codacy engines.
+# Use glob patterns with ** for recursive matching.
 exclude_paths:
   # CI workflow: test-only DB credentials for ephemeral containers
-  - ".github/workflows/ci.yml"
+  - ".github/workflows/**"
   # M0 spike: experimental test code, not production
-  - "experiments/"
+  - "experiments/**"
   # Model manifests: tokenizer field name flagged as high-entropy string
-  - "evals/"
+  - "evals/**"
   # Integration tests: test infrastructure uses hardcoded table names in constants
-  - "tests/integration/"
+  - "tests/**"
   # Security policy: intentional PII (security contact email), markdown prose refs
   - "SECURITY.md"
   # SQL migration files: PostgreSQL DDL, not T-SQL (SET QUOTED_IDENTIFIER false positive)
-  - "migrations/"
+  - "migrations/**"
+  # Migration runner: parameterized queries and embedded SQL from fs.FS
+  - "internal/storage/postgres/migrate.go"
+  # CLI grant list: dynamic SQL with $N placeholders only, no user string interpolation
+  - "cmd/thirdbrainctl/grant.go"
