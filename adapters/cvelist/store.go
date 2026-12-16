@@ -125,35 +125,28 @@ type SyncCursor struct {
 }
 
 // GetSyncCursor retrieves the current sync cursor for a CVE List source.
-func (s *AdvisoryStore) GetSyncCursor(ctx context.Context, sourceID string) (*SyncCursor, error) {
-	query := `SELECT cursor FROM ingestion_jobs WHERE source_id = $1 AND state = 'completed' ORDER BY updated_at DESC LIMIT 1`
+func (s *AdvisoryStore) GetSyncCursor(ctx context.Context, sourceKey string) (*SyncCursor, error) {
+	query := `SELECT last_sha, synced_at FROM sync_cursors WHERE source_key = $1`
 
-	var cursor string
-	err := s.pool.QueryRow(ctx, query, sourceID).Scan(&cursor)
+	var cursor SyncCursor
+	err := s.pool.QueryRow(ctx, query, sourceKey).Scan(&cursor.LastSHA, &cursor.SyncedAt)
 	if err != nil {
 		return nil, nil
 	}
+	cursor.SourceID = sourceKey
 
-	return &SyncCursor{
-		SourceID: sourceID,
-		LastSHA:  cursor,
-	}, nil
+	return &cursor, nil
 }
 
 // UpdateSyncCursor records the latest sync cursor after a successful sync.
-func (s *AdvisoryStore) UpdateSyncCursor(ctx context.Context, sourceID, commitSHA string) error {
-	query := `UPDATE ingestion_jobs SET cursor = $1, state = 'completed', updated_at = now()
-		WHERE source_id = $2 AND state IN ('running', 'pending')
-		RETURNING id`
+func (s *AdvisoryStore) UpdateSyncCursor(ctx context.Context, sourceKey, commitSHA string) error {
+	query := `INSERT INTO sync_cursors (source_key, last_sha, synced_at)
+		VALUES ($1, $2, now())
+		ON CONFLICT (source_key) DO UPDATE SET last_sha = $2, synced_at = now()`
 
-	var id string
-	err := s.pool.QueryRow(ctx, query, commitSHA, sourceID).Scan(&id)
+	_, err := s.pool.Exec(ctx, query, sourceKey, commitSHA)
 	if err != nil {
-		insertQuery := `INSERT INTO ingestion_jobs (source_id, cursor, state) VALUES ($1, $2, 'completed')`
-		_, err = s.pool.Exec(ctx, insertQuery, sourceID, commitSHA)
-		if err != nil {
-			return fmt.Errorf("cvelist: update sync cursor: %w", err)
-		}
+		return fmt.Errorf("cvelist: update sync cursor: %w", err)
 	}
 	return nil
 }
