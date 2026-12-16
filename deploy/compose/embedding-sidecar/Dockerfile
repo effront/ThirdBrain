@@ -9,6 +9,9 @@ RUN pip install --no-cache-dir \
 
 COPY server.py .
 
+RUN useradd -r -s /usr/sbin/nologin appuser
+USER appuser
+
 EXPOSE 8090
 
 CMD ["gunicorn", "--bind", "0.0.0.0:8090", "--workers", "1", "--timeout", "120", "server:app"]
