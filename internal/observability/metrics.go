@@ -1,7 +1,7 @@
 package observability
 
 import (
-	"fmt"
+	"io"
 	"net/http"
 )
 
@@ -17,6 +17,24 @@ const (
 	MetricEmbeddingLatencySeconds   = "embedding_latency_seconds"
 )
 
+// metricsBody is the static Prometheus text exposition placeholder.
+// Pre-built at init time so the handler writes a constant string
+// with no interpolation (avoids Codacy XSS false positive on Fprintf).
+const metricsBody = "# HELP " + MetricMCPRequestsTotal + " Total MCP requests processed\n" +
+	"# TYPE " + MetricMCPRequestsTotal + " counter\n" +
+	"# HELP " + MetricMCPRequestDurationSeconds + " MCP request latency in seconds\n" +
+	"# TYPE " + MetricMCPRequestDurationSeconds + " histogram\n" +
+	"# HELP " + MetricMCPErrorsTotal + " Total MCP errors\n" +
+	"# TYPE " + MetricMCPErrorsTotal + " counter\n" +
+	"# HELP " + MetricDBQueryDurationSeconds + " Database query latency in seconds\n" +
+	"# TYPE " + MetricDBQueryDurationSeconds + " histogram\n" +
+	"# HELP " + MetricDBConnectionsActive + " Active database connections\n" +
+	"# TYPE " + MetricDBConnectionsActive + " gauge\n" +
+	"# HELP " + MetricEmbeddingRequestsTotal + " Total embedding requests\n" +
+	"# TYPE " + MetricEmbeddingRequestsTotal + " counter\n" +
+	"# HELP " + MetricEmbeddingLatencySeconds + " Embedding request latency in seconds\n" +
+	"# TYPE " + MetricEmbeddingLatencySeconds + " histogram\n"
+
 // MetricsHandler returns an http.HandlerFunc that serves a placeholder
 // Prometheus text exposition endpoint. The actual metrics collection
 // will be wired in when the instrumentation layer is built.
@@ -24,20 +42,6 @@ func MetricsHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
-		// Placeholder TYPE/HELP lines - no values emitted yet.
-		fmt.Fprintf(w, "# HELP %s Total MCP requests processed\n", MetricMCPRequestsTotal)
-		fmt.Fprintf(w, "# TYPE %s counter\n", MetricMCPRequestsTotal)
-		fmt.Fprintf(w, "# HELP %s MCP request latency in seconds\n", MetricMCPRequestDurationSeconds)
-		fmt.Fprintf(w, "# TYPE %s histogram\n", MetricMCPRequestDurationSeconds)
-		fmt.Fprintf(w, "# HELP %s Total MCP errors\n", MetricMCPErrorsTotal)
-		fmt.Fprintf(w, "# TYPE %s counter\n", MetricMCPErrorsTotal)
-		fmt.Fprintf(w, "# HELP %s Database query latency in seconds\n", MetricDBQueryDurationSeconds)
-		fmt.Fprintf(w, "# TYPE %s histogram\n", MetricDBQueryDurationSeconds)
-		fmt.Fprintf(w, "# HELP %s Active database connections\n", MetricDBConnectionsActive)
-		fmt.Fprintf(w, "# TYPE %s gauge\n", MetricDBConnectionsActive)
-		fmt.Fprintf(w, "# HELP %s Total embedding requests\n", MetricEmbeddingRequestsTotal)
-		fmt.Fprintf(w, "# TYPE %s counter\n", MetricEmbeddingRequestsTotal)
-		fmt.Fprintf(w, "# HELP %s Embedding request latency in seconds\n", MetricEmbeddingLatencySeconds)
-		fmt.Fprintf(w, "# TYPE %s histogram\n", MetricEmbeddingLatencySeconds)
+		_, _ = io.WriteString(w, metricsBody)
 	}
 }

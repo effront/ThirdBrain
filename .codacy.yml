@@ -8,3 +8,7 @@ engines:
       - "experiments/"
       # Model manifests: tokenizer field name flagged as high-entropy string
       - "evals/"
+      # Integration tests: test infrastructure uses hardcoded table names
+      - "tests/integration/"
+      # Security policy: intentional PII (security contact email)
+      - "SECURITY.md"

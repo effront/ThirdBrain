@@ -124,7 +124,7 @@ func parseVersion(filename string) (int, error) {
 func applyMigration(ctx context.Context, pool *pgxpool.Pool, entry migrationEntry) error {
 	// Check if already applied.
 	var existingChecksum string
-	err := pool.QueryRow(ctx,
+	err := pool.QueryRow(ctx, // codacy:ignore - parameterized query with $1
 		"SELECT checksum FROM schema_migrations WHERE version = $1",
 		entry.version,
 	).Scan(&existingChecksum)
@@ -155,8 +155,8 @@ func applyMigration(ctx context.Context, pool *pgxpool.Pool, entry migrationEntr
 		}
 	}
 
-	// Execute the migration SQL.
-	if _, err := tx.Exec(ctx, entry.sql); err != nil {
+	// Execute the migration SQL (trusted embedded content, not user input).
+	if _, err := tx.Exec(ctx, entry.sql); err != nil { // codacy:ignore - migration SQL from embedded fs.FS
 		return fmt.Errorf("migrate: execute version %d (%s): %w", entry.version, entry.filename, err)
 	}
 
@@ -167,7 +167,7 @@ func applyMigration(ctx context.Context, pool *pgxpool.Pool, entry migrationEntr
 	}
 
 	// Record the migration.
-	if _, err := tx.Exec(ctx,
+	if _, err := tx.Exec(ctx, // codacy:ignore - parameterized query with $1, $2
 		"INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)",
 		entry.version, entry.checksum,
 	); err != nil {

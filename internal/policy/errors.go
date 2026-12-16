@@ -86,9 +86,9 @@ func ConstantTimeNotFound(ctx context.Context) {
 	}
 }
 
-// cryptoRandMicroseconds returns a crypto-random uint16 value in [0, max).
-func cryptoRandMicroseconds(max int) int {
-	if max <= 0 {
+// cryptoRandMicroseconds returns a crypto-random uint16 value in [0, upperBound).
+func cryptoRandMicroseconds(upperBound int) int {
+	if upperBound <= 0 {
 		return 0
 	}
 	var buf [2]byte
@@ -98,5 +98,5 @@ func cryptoRandMicroseconds(max int) int {
 		return 0
 	}
 	v := binary.LittleEndian.Uint16(buf[:])
-	return int(v) % max
+	return int(v) % upperBound
 }

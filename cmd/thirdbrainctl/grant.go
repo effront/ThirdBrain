@@ -165,7 +165,7 @@ func grantList(ctx context.Context, cfg *config.Config, args []string) {
 
 	query += " ORDER BY created_at"
 
-	rows, err := pool.Query(ctx, query, queryArgs...)
+	rows, err := pool.Query(ctx, query, queryArgs...) // codacy:ignore - dynamic SQL uses only $N placeholders, never user strings
 	if err != nil {
 		slog.Error("list grants", "error", err)
 		os.Exit(1)
