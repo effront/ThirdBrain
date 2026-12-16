@@ -359,10 +359,3 @@ func assertSearchHasResults(t *testing.T, resp mcpResult, label string) {
 			i, r.Rank, r.Score, r.DocumentID[:8], excerpt)
 	}
 }
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
