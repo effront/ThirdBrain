@@ -504,7 +504,7 @@ func TestIdempotencyKeyConstraint(t *testing.T) {
 	}
 
 	_, err = db.ExecContext(ctx, `INSERT INTO idempotency_keys
-		(principal_id, workspace_id, operation, key, request_digest, expires_at)
+		(principal_id, workspace_id, operation, key, request_digest, expiry)
 		VALUES ($1, $2, 'save_note', 'test-key-1', 'digest-abc', now() + interval '1 hour')`,
 		principalID, wsID)
 	if err != nil {
@@ -512,7 +512,7 @@ func TestIdempotencyKeyConstraint(t *testing.T) {
 	}
 
 	_, err = db.ExecContext(ctx, `INSERT INTO idempotency_keys
-		(principal_id, workspace_id, operation, key, request_digest, expires_at)
+		(principal_id, workspace_id, operation, key, request_digest, expiry)
 		VALUES ($1, $2, 'save_note', 'test-key-1', 'digest-different', now() + interval '1 hour')`,
 		principalID, wsID)
 

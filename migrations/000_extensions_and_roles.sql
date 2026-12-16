@@ -63,3 +63,6 @@ BEGIN
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO thirdbrain_migrate', current_database());
 END
 $$;
+
+GRANT USAGE ON SCHEMA public TO thirdbrain_app;
+GRANT CREATE, USAGE ON SCHEMA public TO thirdbrain_migrate;
