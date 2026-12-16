@@ -32,13 +32,13 @@ CREATE INDEX IF NOT EXISTS idx_private_chunks_tsv_simple
 -- ---------------------------------------------------------------------------
 -- Vector search: HNSW on public_embeddings ONLY
 -- PRD section 5: "HNSW so no publico"; private uses exact search filtered
--- by workspace. Dimension set for the initial candidate model (384d for
--- multilingual-e5-small); rebuild required when model changes.
+-- by workspace. HNSW requires a fixed-dimension column (VECTOR(N)), which
+-- depends on the embedding model chosen at deploy time. The index will be
+-- created by a later migration in M2 when the dimension is known.
+-- See: ALTER TABLE public_embeddings ALTER COLUMN embedding TYPE vector(N);
+--      CREATE INDEX idx_public_emb_hnsw ON public_embeddings
+--          USING hnsw (embedding vector_cosine_ops) WITH (m=16, ef_construction=200);
 -- ---------------------------------------------------------------------------
-
-CREATE INDEX IF NOT EXISTS idx_public_emb_hnsw
-    ON public_embeddings USING hnsw (embedding vector_cosine_ops)
-    WITH (m = 16, ef_construction = 200);
 
 -- ---------------------------------------------------------------------------
 -- Advisory aliases: GIN for array containment queries

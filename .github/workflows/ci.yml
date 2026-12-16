@@ -155,9 +155,16 @@ jobs:
       - name: Security scan
         run: |
           echo "Checking for hardcoded secrets in cmd/ and internal/..."
-          MATCHES=$(grep -rn 'password\|secret\|token\|dsn' --include='*.go' cmd/ internal/ \
+          # Look for string literals that look like hardcoded credentials:
+          # "password=...", "secret=...", actual DSN strings, bearer tokens.
+          # Variable names, struct fields, and error messages are not secrets.
+          MATCHES=$(grep -rn --include='*.go' cmd/ internal/ \
+            -e '"[^"]*password=[^"]*"' \
+            -e '"[^"]*secret=[^"]*"' \
+            -e '"postgres://[^$][^"]*"' \
+            -e '"Bearer [A-Za-z0-9]' \
             | grep -v '_test.go' \
-            | grep -v 'const\|type\|func\|//\|Secret.*string\|Token.*string\|Password.*string' \
+            | grep -v '//.*codacy\|//.*nolint\|//.*nosec' \
             || true)
           if [ -n "$MATCHES" ]; then
             echo "::error::Potential hardcoded secrets found:"
