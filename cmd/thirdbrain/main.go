@@ -189,6 +189,10 @@ func setupAuth(ctx context.Context, cfg *config.Config) (auth.Authenticator, err
 		slog.Info("auth mode: stdio", "credential_file_valid", true)
 		return auth.NewStdioAuthenticator(stdioAuth), nil
 
+	case "dev":
+		slog.Warn("auth mode: dev (all requests auto-authenticated, do NOT use in production)")
+		return auth.NewDevAuthenticator(), nil
+
 	default:
 		slog.Error("unknown auth mode", "mode", cfg.Auth.Mode)
 		os.Exit(1)
