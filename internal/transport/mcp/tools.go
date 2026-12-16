@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	"github.com/effront/ThirdBrain/internal/intelligence"
 	"github.com/effront/ThirdBrain/internal/knowledge"
@@ -216,6 +215,3 @@ func ToolDefinitions() []ToolDefinition {
 		},
 	}
 }
-
-// unused is a compile-time guard ensuring time is used
-var _ = time.Now

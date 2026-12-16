@@ -245,7 +245,7 @@ curl -X POST http://localhost:8080/mcp \
                              v
 +------------------------------------------------------------------+
 |                    PostgreSQL 17 + pgvector                      |
-|  5 migrations | RLS per workspace | 20 tables | HNSW public      |
+|  6 migrations | RLS per workspace | 20 tables | HNSW public      |
 +------------------------------------------------------------------+
                              |
                              v
@@ -287,6 +287,7 @@ ThirdBrain/
     002_rls_policies.sql       Row-Level Security policies
     003_gin_indexes.sql        GIN indexes for FTS + identifiers
     004_hnsw_384.sql           HNSW index for public embeddings (384d)
+    005_advisory_alias_expr.sql  Unique expression index on aliases[1]
   deploy/compose/
     docker-compose.yml         PostgreSQL + embedding sidecar
     embedding-sidecar/         Python sidecar (Dockerfile + server.py)
@@ -334,7 +335,7 @@ Third Brain Sec is a pure MCP server. It serves context to AI assistants across 
 
 ## 06 - Database Schema
 
-5 migrations, 20 tables, RLS on all private tables.
+6 migrations, 20 tables, RLS on all private tables.
 
 <details>
 <summary><kbd>Schema Overview (click to expand)</kbd></summary>
@@ -437,7 +438,7 @@ All CI jobs use SHA-256 manual checkout and pin external actions by full commit 
 |  M1   |  Secure Foundation                       |  DONE    |
 |       |  - Auth (OIDC + stdio credential)        |          |
 |       |  - ACL/RLS deny-by-default               |          |
-|       |  - 5 migrations (20 tables)              |          |
+|       |  - 6 migrations (20 tables)              |          |
 |       |  - CLI (workspace, source management)    |          |
 |       |  - Health (/livez, /readyz)              |          |
 |       |  - CI + security scan pipelines          |          |
