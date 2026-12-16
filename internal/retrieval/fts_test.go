@@ -349,7 +349,7 @@ func TestFTSEngine_BranchCount(t *testing.T) {
 	for _, b := range branches {
 		regconfigs[b.regconfig] = true
 	}
-	for _, expected := range []string{"portuguese", "english", "simple"} {
+	for _, expected := range []string{"portuguese", "english", "simple_unaccent"} {
 		if !regconfigs[expected] {
 			t.Errorf("missing branch regconfig: %s", expected)
 		}

@@ -31,7 +31,7 @@ type ftsQueryBranch struct {
 var branches = []ftsQueryBranch{
 	{regconfig: "portuguese", column: "tsv_portuguese"},
 	{regconfig: "english", column: "tsv_english"},
-	{regconfig: "simple", column: "tsv_simple"},
+	{regconfig: "simple_unaccent", column: "tsv_simple"},
 }
 
 func (e *PgFTSEngine) SearchPublic(ctx context.Context, query string, filters Filters, limit int) ([]FTSResult, error) {

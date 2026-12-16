@@ -72,7 +72,7 @@ func LanguageToTsConfig(lang string) string {
 	case "en":
 		return "english"
 	default:
-		return "simple"
+		return "simple_unaccent"
 	}
 }
 

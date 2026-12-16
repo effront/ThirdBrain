@@ -52,6 +52,19 @@ type AdvisoryRef struct {
 	Tags []string `json:"tags,omitempty"`
 }
 
+// StalenessThreshold is the maximum age before an advisory is considered stale.
+const StalenessThreshold = 12 * time.Hour
+
+// ApplyStaleness sets UpdateState to "stale" if the advisory was last
+// updated more than StalenessThreshold ago, or "current" otherwise.
+func ApplyStaleness(detail *AdvisoryDetail, updatedAt *time.Time) {
+	if updatedAt != nil && time.Since(*updatedAt) > StalenessThreshold {
+		detail.UpdateState = "stale"
+	} else {
+		detail.UpdateState = "current"
+	}
+}
+
 // GetByAlias looks up an advisory by any alias (CVE-ID, GHSA, etc).
 // Returns nil, nil if not found.
 func (s *AdvisoryService) GetByAlias(ctx context.Context, alias string) (*AdvisoryDetail, error) {
@@ -111,9 +124,7 @@ func (s *AdvisoryService) GetByAlias(ctx context.Context, alias string) (*Adviso
 		}
 	}
 
-	if updatedAt != nil && time.Since(*updatedAt) > 12*time.Hour {
-		detail.UpdateState = "stale"
-	}
+	ApplyStaleness(detail, updatedAt)
 
 	return detail, nil
 }

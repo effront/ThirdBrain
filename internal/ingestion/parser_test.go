@@ -215,8 +215,8 @@ func TestLanguageToTsConfig(t *testing.T) {
 	}{
 		{"pt", "portuguese"},
 		{"en", "english"},
-		{"und", "simple"},
-		{"", "simple"},
+		{"und", "simple_unaccent"},
+		{"", "simple_unaccent"},
 	}
 
 	for _, tt := range tests {

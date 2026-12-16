@@ -3,8 +3,9 @@ package goldset_test
 import (
 	"context"
 	"testing"
+	"time"
 
-	"github.com/effront/ThirdBrain/internal/embeddings"
+	"github.com/effront/ThirdBrain/internal/intelligence"
 	"github.com/effront/ThirdBrain/internal/retrieval"
 )
 
@@ -216,16 +217,29 @@ func TestGoldSet_DegradedLexical(t *testing.T) {
 }
 
 func TestGoldSet_FreshnessMeasured(t *testing.T) {
-	mock := embeddings.NewMockProvider()
-	manifest := mock.ModelManifest()
+	now := time.Now().UTC()
+	fresh := now.Add(-6 * time.Hour)
+	stale := now.Add(-13 * time.Hour)
 
-	if manifest.ID == "" {
-		t.Error("model manifest ID empty")
+	var d1 intelligence.AdvisoryDetail
+	intelligence.ApplyStaleness(&d1, &fresh)
+	if d1.UpdateState != "current" {
+		t.Errorf("6h old advisory: update_state = %q, want current", d1.UpdateState)
 	}
-	if manifest.MaxSeqLength <= 0 {
-		t.Errorf("max_seq_length = %d, want > 0", manifest.MaxSeqLength)
+
+	var d2 intelligence.AdvisoryDetail
+	intelligence.ApplyStaleness(&d2, &stale)
+	if d2.UpdateState != "stale" {
+		t.Errorf("13h old advisory: update_state = %q, want stale", d2.UpdateState)
 	}
-	if manifest.Dimension != 384 {
-		t.Errorf("dimension = %d, want 384", manifest.Dimension)
+
+	var d3 intelligence.AdvisoryDetail
+	intelligence.ApplyStaleness(&d3, nil)
+	if d3.UpdateState != "current" {
+		t.Errorf("nil updated_at: update_state = %q, want current", d3.UpdateState)
+	}
+
+	if intelligence.StalenessThreshold != 12*time.Hour {
+		t.Errorf("threshold = %v, want 12h", intelligence.StalenessThreshold)
 	}
 }
