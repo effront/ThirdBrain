@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/effront/ThirdBrain/contracts/v1/search_request.json",
+  "title": "thirdbrain_search request",
+  "description": "Input schema for the thirdbrain_search MCP tool (PRD 9.2/9.3).",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "query": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "Search query text."
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace ID. Omitted means public corpus only."
+    },
+    "filters": {
+      "type": "object",
+      "properties": {
+        "source_kind": {
+          "type": "string",
+          "description": "Filter by source kind (documentation, advisory, etc.)."
+        },
+        "trust_tier": {
+          "type": "string",
+          "description": "Minimum trust tier for results."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["pt", "en", "mixed"],
+          "description": "Language filter for results."
+        }
+      },
+      "additionalProperties": false
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20,
+      "default": 8,
+      "description": "Maximum number of results (default 8, max 20)."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Opaque pagination cursor from a previous response."
+    }
+  },
+  "required": ["schema_version", "query"],
+  "additionalProperties": false
+}

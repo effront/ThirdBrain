@@ -1,0 +1,43 @@
+# Third Brain Sec - Example configuration
+# See PRD v2.1.1 section 12.2 for field descriptions.
+# This file is a reference - copy and customize for your environment.
+
+profile: production-private
+
+mcp:
+  transport: streamable-http
+  path: /mcp
+  bind: 127.0.0.1:8090
+  max_response_bytes: 32768
+
+auth:
+  mode: oidc
+  # issuer: ${OIDC_ISSUER}
+  # audience: ${MCP_RESOURCE_URI}
+
+memory:
+  agent_notes:
+    review_required: true
+    include_unreviewed_in_context: false
+    auto_promote: false
+
+storage:
+  # postgres_dsn_file: /run/secrets/postgres_dsn
+  object_store: private
+
+retrieval:
+  mode: hybrid
+  top_k_default: 8
+  top_k_max: 20
+  embedding_provider: local
+  query_deadline_ms: 3000
+
+ingestion:
+  concurrency: 2
+  max_attempts: 5
+  egress: approved_sources_only
+
+privacy:
+  log_query_content: false
+  log_result_content: false
+  audit_retention_days: 180

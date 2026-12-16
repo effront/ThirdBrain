@@ -1,5 +1,7 @@
 /devdocs/
 /bin/
+/thirdbrain
+/thirdbrainctl
 /.env
 /.env.*
 !/.env.example

@@ -1,4 +1,16 @@
-.PHONY: m0-mcp m0-mcp-http m0-mcp-stdio lint vet test clean compose-up compose-down
+.PHONY: build docker-build migrate m0-mcp m0-mcp-http m0-mcp-stdio lint vet test clean compose-up compose-down
+
+# --- M1 Production ---
+
+build:
+	go build -trimpath -o bin/thirdbrain ./cmd/thirdbrain/
+	go build -trimpath -o bin/thirdbrainctl ./cmd/thirdbrainctl/
+
+docker-build:
+	docker build -t thirdbrain:latest .
+
+migrate:
+	./bin/thirdbrainctl migrate up
 
 # --- M0 Spike ---
 

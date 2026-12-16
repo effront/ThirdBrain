@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/effront/ThirdBrain/contracts/v1/search_response.json",
+  "title": "thirdbrain_search response",
+  "description": "Output schema for the thirdbrain_search MCP tool (PRD 9.2/9.3).",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "request_id": {
+      "type": "string",
+      "description": "Server-generated request identifier for tracing."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ok", "no_results", "insufficient_evidence", "degraded", "partial"],
+      "description": "Result status."
+    },
+    "corpus_version": {
+      "type": "string",
+      "description": "Identifier of the corpus release used for this query."
+    },
+    "retrieval_mode": {
+      "type": "string",
+      "enum": ["hybrid", "lexical", "semantic", "exact_id"],
+      "description": "Retrieval mode used for this query."
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "revision_id": {
+            "type": "string"
+          },
+          "chunk_id": {
+            "type": "string"
+          },
+          "source_uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "source_kind": {
+            "type": "string"
+          },
+          "trust_tier": {
+            "type": "string"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "published_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "document_id",
+          "revision_id",
+          "chunk_id",
+          "source_uri",
+          "title",
+          "excerpt",
+          "source_kind",
+          "trust_tier",
+          "retrieved_at",
+          "rank",
+          "truncated"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next_cursor": {
+      "type": ["string", "null"],
+      "description": "Opaque pagination cursor, null if no more results."
+    }
+  },
+  "required": ["schema_version", "request_id", "status", "corpus_version", "retrieval_mode", "results", "warnings", "next_cursor"],
+  "additionalProperties": false
+}

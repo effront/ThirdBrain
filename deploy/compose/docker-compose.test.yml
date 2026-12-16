@@ -1,0 +1,15 @@
+services:
+  postgres:
+    extends:
+      file: docker-compose.yml
+      service: postgres
+    environment:
+      POSTGRES_DB: thirdbrain_test
+      POSTGRES_PASSWORD: postgres_ci
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+      - ../../migrations/:/docker-entrypoint-initdb.d/migrations/:ro
+    tmpfs:
+      - /var/lib/postgresql/data
