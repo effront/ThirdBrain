@@ -118,7 +118,7 @@ func main() {
 	// ---------------------------------------------------------------
 	// MCP server with wired tool handlers
 	// ---------------------------------------------------------------
-	mcpServer := mcptransport.NewServer(pool, enforcer, cfg.Auth,
+	mcpServer := mcptransport.NewServer(pool, cfg, enforcer, cfg.Auth,
 		advisorySvc, docStore, hybridEngine)
 
 	// ---------------------------------------------------------------

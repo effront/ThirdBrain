@@ -21,17 +21,19 @@ import (
 // Server is the MCP protocol server. It holds the MCP SDK server and
 // the domain services needed to handle tool calls.
 type Server struct {
-	pool     *pgxpool.Pool
-	enforcer *policy.Enforcer
-	auth     config.AuthConfig
-	tools    *ToolHandler
-	sdk      *mcpsdk.Server
-	handler  *mcpsdk.StreamableHTTPHandler
+	pool        *pgxpool.Pool
+	enforcer    *policy.Enforcer
+	auth        config.AuthConfig
+	tools       *ToolHandler
+	memoryTools *MemoryToolHandler
+	sdk         *mcpsdk.Server
+	handler     *mcpsdk.StreamableHTTPHandler
 }
 
-// NewServer creates a fully wired MCP server with M2 tool handlers.
+// NewServer creates a fully wired MCP server with M2 and M3 tool handlers.
 func NewServer(
 	pool *pgxpool.Pool,
+	cfg *config.Config,
 	enforcer *policy.Enforcer,
 	auth config.AuthConfig,
 	advisory *intelligence.AdvisoryService,
@@ -45,6 +47,7 @@ func NewServer(
 	}
 
 	s.tools = NewToolHandler(pool, advisory, docStore, hybrid)
+	s.memoryTools = NewMemoryToolHandler(pool, cfg)
 
 	s.sdk = mcpsdk.NewServer(
 		&mcpsdk.Implementation{
@@ -96,6 +99,27 @@ func (s *Server) registerTools() {
 			s.sdk.AddTool(toolDef, s.wrapHandler(s.tools.HandleGetDocument))
 		case "thirdbrain_get_advisory":
 			s.sdk.AddTool(toolDef, s.wrapHandler(s.tools.HandleGetAdvisory))
+		}
+	}
+
+	for _, def := range MemoryToolDefinitions() {
+		toolDef := &mcpsdk.Tool{
+			Name:        def.Name,
+			Description: def.Description,
+			InputSchema: def.InputSchema,
+		}
+
+		switch def.Name {
+		case "thirdbrain_save_note":
+			s.sdk.AddTool(toolDef, s.wrapHandler(s.memoryTools.HandleSaveNote))
+		case "thirdbrain_import_observation":
+			s.sdk.AddTool(toolDef, s.wrapHandler(s.memoryTools.HandleImportObservation))
+		case "thirdbrain_list_observations":
+			s.sdk.AddTool(toolDef, s.wrapHandler(s.memoryTools.HandleListObservations))
+		case "thirdbrain_get_context":
+			s.sdk.AddTool(toolDef, s.wrapHandler(s.memoryTools.HandleGetContext))
+		case "thirdbrain_get_evidence_metadata":
+			s.sdk.AddTool(toolDef, s.wrapHandler(s.memoryTools.HandleGetEvidenceMetadata))
 		}
 	}
 }

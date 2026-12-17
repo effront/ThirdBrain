@@ -89,6 +89,10 @@ func main() {
 		runSource(ctx, cfg, subArgs)
 	case "ingest":
 		runIngest(ctx, cfg, subArgs)
+	case "note":
+		runNote(ctx, cfg, subArgs)
+	case "finding":
+		runFinding(ctx, cfg, subArgs)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown subcommand: %s\n", subcmd)
 		printUsage()
@@ -113,6 +117,12 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "  source enable        Enable a source")
 	fmt.Fprintln(os.Stderr, "  source disable       Disable a source")
 	fmt.Fprintln(os.Stderr, "  ingest               Ingest files into a source")
+	fmt.Fprintln(os.Stderr, "  note review          Review a note")
+	fmt.Fprintln(os.Stderr, "  note list            List notes in a workspace")
+	fmt.Fprintln(os.Stderr, "  note tombstone       Soft-delete a note")
+	fmt.Fprintln(os.Stderr, "  finding create       Create a finding")
+	fmt.Fprintln(os.Stderr, "  finding triage       Triage a finding")
+	fmt.Fprintln(os.Stderr, "  finding list         List findings in a workspace")
 	fmt.Fprintln(os.Stderr, "")
 	fmt.Fprintln(os.Stderr, "Global flags:")
 	fmt.Fprintln(os.Stderr, "  -config path   Path to JSON config file")
