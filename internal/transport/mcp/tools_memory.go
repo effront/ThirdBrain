@@ -254,7 +254,7 @@ func (h *MemoryToolHandler) HandleGetContext(ctx context.Context, input json.Raw
 		return nil, &ToolError{Code: "INVALID_ARGUMENT", Message: "workspace_id is required"}
 	}
 
-	includeUnreviewed := !h.cfg.Memory.AgentNotes.ReviewRequired
+	includeUnreviewed := h.cfg.Memory.AgentNotes.IncludeUnreviewedInContext
 
 	notes, _, notesErr := h.noteStore.ListNotes(ctx, in.WorkspaceID, includeUnreviewed, 20, in.Cursor)
 	if notesErr != nil {
@@ -263,6 +263,7 @@ func (h *MemoryToolHandler) HandleGetContext(ctx context.Context, input json.Raw
 
 	obsFilters := memory.ObservationFilters{
 		EngagementID: in.EngagementID,
+		AssetID:      in.AssetID,
 	}
 	observations, _, obsErr := h.obsStore.ListObservations(ctx, in.WorkspaceID, obsFilters, 20, "")
 	if obsErr != nil {

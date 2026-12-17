@@ -66,6 +66,7 @@ type ObservationFilters struct {
 	Status       *string
 	Producer     *string
 	EngagementID *string
+	AssetID      *string
 }
 
 type ObservationStore struct {
@@ -317,6 +318,11 @@ func (s *ObservationStore) ListObservations(ctx context.Context, workspaceID str
 	if filters.EngagementID != nil {
 		where += fmt.Sprintf(" AND o.engagement_id = $%d", paramIdx)
 		args = append(args, *filters.EngagementID)
+		paramIdx++
+	}
+	if filters.AssetID != nil {
+		where += fmt.Sprintf(" AND o.asset_id = $%d", paramIdx)
+		args = append(args, *filters.AssetID)
 		paramIdx++
 	}
 	if cursor != "" {
