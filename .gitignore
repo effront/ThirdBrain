@@ -6,6 +6,7 @@
 /.env.*
 !/.env.example
 /.secrets/
+deploy/compose/secrets/
 *.exe
 *.dll
 *.so

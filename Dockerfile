@@ -14,6 +14,7 @@ COPY . .
 
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/thirdbrain ./cmd/thirdbrain/
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/thirdbrainctl ./cmd/thirdbrainctl/
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/thirdbrain-worker ./cmd/thirdbrain-worker/
 
 # --- Runtime ---
 FROM gcr.io/distroless/static-debian12:nonroot
@@ -25,9 +26,11 @@ LABEL org.opencontainers.image.vendor="Effront Cybersecurity"
 
 COPY --from=builder /out/thirdbrain /usr/local/bin/thirdbrain
 COPY --from=builder /out/thirdbrainctl /usr/local/bin/thirdbrainctl
+COPY --from=builder /out/thirdbrain-worker /usr/local/bin/thirdbrain-worker
+COPY --from=builder /src/migrations /migrations
 
 USER nonroot:nonroot
 
-EXPOSE 8090
+EXPOSE 8080
 
 ENTRYPOINT ["thirdbrain"]

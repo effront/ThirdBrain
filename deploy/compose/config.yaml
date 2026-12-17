@@ -1,0 +1,12 @@
+profile: dev
+
+auth:
+  mode: dev
+
+storage:
+  postgres_dsn_file: /run/secrets/dsn
+
+retrieval:
+  mode: hybrid
+  top_k_default: 8
+  embedding_provider: http

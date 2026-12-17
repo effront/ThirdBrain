@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thirdbrain_dev}
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
@@ -25,8 +25,51 @@ services:
       - "-c"
       - "log_statement=ddl"
 
+  thirdbrain:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: thirdbrain
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      THIRDBRAIN_STORAGE_POSTGRES_DSN_FILE: /run/secrets/dsn
+      THIRDBRAIN_EMBEDDING_URL: http://embedding:8090
+    secrets:
+      - dsn
+    volumes:
+      - ./config.yaml:/etc/thirdbrain/config.yaml:ro
+    command: ["-config", "/etc/thirdbrain/config.yaml", "-bind", ":8080"]
+    healthcheck:
+      test: ["CMD", "thirdbrainctl", "healthcheck", "http://localhost:8080"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  thirdbrain-worker:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: thirdbrain-worker
+    entrypoint: ["thirdbrainctl"]
+    command: ["migrate", "-migrations", "/migrations"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      THIRDBRAIN_STORAGE_POSTGRES_DSN_FILE: /run/secrets/dsn
+    secrets:
+      - dsn
+    restart: "no"
+
   embedding:
     build: ./embedding-sidecar
+    container_name: thirdbrain-embedding
     ports:
       - "127.0.0.1:8090:8090"
     environment:
@@ -37,6 +80,10 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
+
+secrets:
+  dsn:
+    file: ./secrets/dsn.txt
 
 volumes:
   pgdata:
