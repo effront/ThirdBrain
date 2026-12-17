@@ -47,6 +47,16 @@ func main() {
 	subcmd := os.Args[subIdx]
 	subArgs := os.Args[subIdx+1:]
 
+	// Healthcheck needs no config or DB - handle early.
+	if subcmd == "healthcheck" {
+		addr := ""
+		if len(subArgs) > 0 {
+			addr = subArgs[0]
+		}
+		runHealthcheck(addr)
+		return
+	}
+
 	// Parse global flags from the args before the subcommand.
 	if err := globalFlags.Parse(os.Args[1:subIdx]); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -77,6 +87,8 @@ func main() {
 		runPrincipal(ctx, cfg, subArgs)
 	case "source":
 		runSource(ctx, cfg, subArgs)
+	case "ingest":
+		runIngest(ctx, cfg, subArgs)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown subcommand: %s\n", subcmd)
 		printUsage()
@@ -100,6 +112,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "  source list          List content sources")
 	fmt.Fprintln(os.Stderr, "  source enable        Enable a source")
 	fmt.Fprintln(os.Stderr, "  source disable       Disable a source")
+	fmt.Fprintln(os.Stderr, "  ingest               Ingest files into a source")
 	fmt.Fprintln(os.Stderr, "")
 	fmt.Fprintln(os.Stderr, "Global flags:")
 	fmt.Fprintln(os.Stderr, "  -config path   Path to JSON config file")

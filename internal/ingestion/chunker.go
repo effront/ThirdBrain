@@ -1,7 +1,6 @@
 package ingestion
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -42,11 +41,7 @@ func ChunkSections(sections []Section, cfg ChunkConfig) ([]knowledge.Chunk, erro
 
 	for i, sec := range sections {
 		path := headingStack[i]
-		paragraphs := splitParagraphs(sec.Body)
-
-		if len(paragraphs) == 0 && sec.Heading != "" {
-			paragraphs = []string{sec.Heading}
-		}
+		paragraphs := sectionParagraphs(sec)
 		if len(paragraphs) == 0 {
 			continue
 		}
@@ -56,34 +51,52 @@ func ChunkSections(sections []Section, cfg ChunkConfig) ([]knowledge.Chunk, erro
 			return nil, fmt.Errorf("section %q: %w", sec.Heading, err)
 		}
 
-		for gi, group := range groups {
-			body := strings.Join(group, "\n\n")
-			if gi > 0 && cfg.OverlapTokens > 0 {
-				candidate := applyOverlap(groups[gi-1], body, cfg.OverlapTokens)
-				if EstimateTokens(candidate) <= cfg.MaxTokens {
-					body = candidate
-				}
-			}
-
-			tokens := EstimateTokens(body)
-			if tokens > cfg.MaxTokens {
-				return nil, fmt.Errorf(
-					"chunk at ordinal %d exceeds max tokens (%d > %d)",
-					ordinal, tokens, cfg.MaxTokens,
-				)
-			}
-
-			lang := DetectLanguage(body)
-			chunks = append(chunks, knowledge.Chunk{
-				Ordinal:     ordinal,
-				HeadingPath: path,
-				Body:        body,
-				TokenCount:  tokens,
-				Language:    lang,
-				TsConfig:    LanguageToTsConfig(lang),
-			})
-			ordinal++
+		newChunks, err := buildChunksFromGroups(groups, path, cfg, ordinal)
+		if err != nil {
+			return nil, err
 		}
+		chunks = append(chunks, newChunks...)
+		ordinal += len(newChunks)
+	}
+	return chunks, nil
+}
+
+func sectionParagraphs(sec Section) []string {
+	paragraphs := splitParagraphs(sec.Body)
+	if len(paragraphs) == 0 && sec.Heading != "" {
+		return []string{sec.Heading}
+	}
+	return paragraphs
+}
+
+func buildChunksFromGroups(groups [][]string, path string, cfg ChunkConfig, startOrdinal int) ([]knowledge.Chunk, error) {
+	var chunks []knowledge.Chunk
+	for gi, group := range groups {
+		body := strings.Join(group, "\n\n")
+		if gi > 0 && cfg.OverlapTokens > 0 {
+			candidate := applyOverlap(groups[gi-1], body, cfg.OverlapTokens)
+			if EstimateTokens(candidate) <= cfg.MaxTokens {
+				body = candidate
+			}
+		}
+
+		tokens := EstimateTokens(body)
+		if tokens > cfg.MaxTokens {
+			return nil, fmt.Errorf(
+				"chunk at ordinal %d exceeds max tokens (%d > %d)",
+				startOrdinal+len(chunks), tokens, cfg.MaxTokens,
+			)
+		}
+
+		lang := DetectLanguage(body)
+		chunks = append(chunks, knowledge.Chunk{
+			Ordinal:     startOrdinal + len(chunks),
+			HeadingPath: path,
+			Body:        body,
+			TokenCount:  tokens,
+			Language:    lang,
+			TsConfig:    LanguageToTsConfig(lang),
+		})
 	}
 	return chunks, nil
 }
@@ -130,7 +143,14 @@ func groupParagraphs(paragraphs []string, limit int) ([][]string, error) {
 	for _, p := range paragraphs {
 		pt := EstimateTokens(p)
 		if pt > limit {
-			return nil, errors.New("single paragraph exceeds max tokens and cannot be split")
+			if len(current) > 0 {
+				groups = append(groups, current)
+				current = nil
+				currentTokens = 0
+			}
+			sub := splitOversizedBlock(p, limit)
+			groups = append(groups, sub...)
+			continue
 		}
 
 		joined := currentTokens + pt
@@ -151,6 +171,33 @@ func groupParagraphs(paragraphs []string, limit int) ([][]string, error) {
 		groups = append(groups, current)
 	}
 	return groups, nil
+}
+
+func splitOversizedBlock(block string, limit int) [][]string {
+	lines := strings.Split(block, "\n")
+	var groups [][]string
+	var current []string
+	currentTokens := 0
+
+	for _, line := range lines {
+		lt := EstimateTokens(line)
+		joined := currentTokens + lt
+		if len(current) > 0 {
+			joined += EstimateTokens("\n")
+		}
+		if joined > limit && len(current) > 0 {
+			groups = append(groups, []string{strings.Join(current, "\n")})
+			current = []string{line}
+			currentTokens = lt
+		} else {
+			current = append(current, line)
+			currentTokens = joined
+		}
+	}
+	if len(current) > 0 {
+		groups = append(groups, []string{strings.Join(current, "\n")})
+	}
+	return groups
 }
 
 func applyOverlap(prevGroup []string, body string, overlapTokens int) string {
