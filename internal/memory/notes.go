@@ -160,6 +160,7 @@ func (s *NoteStore) ListNotes(ctx context.Context, workspaceID string, includeUn
 		whereExtra, cursorClause, limitRef,
 	)
 
+	// codacy:ignore - dynamic SQL builds only $N placeholders, user values via args
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, "", fmt.Errorf("memory: list notes: %w", err)
@@ -264,6 +265,7 @@ func (s *NoteStore) ReviewNote(ctx context.Context, noteID, newStatus string) er
 
 func getNoteByID(ctx context.Context, tx pgx.Tx, noteID string) (Note, error) {
 	var n Note
+	// codacy:ignore - static SQL with $1 parameter, no dynamic building
 	err := tx.QueryRow(ctx,
 		`SELECT id, workspace_id, engagement_id, author, author_kind,
 		        body, revision, review_status, trust_tier, state,

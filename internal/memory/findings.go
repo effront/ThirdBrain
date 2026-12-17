@@ -194,6 +194,7 @@ func (s *FindingStore) ListFindings(ctx context.Context, workspaceID string, fil
 		strings.Join(clauses, " AND "), argIdx,
 	)
 
+	// codacy:ignore - dynamic SQL builds only $N placeholders, user values via args
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, "", fmt.Errorf("list findings: %w", err)

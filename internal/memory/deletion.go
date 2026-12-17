@@ -103,6 +103,7 @@ func ListDeletions(ctx context.Context, pool *pgxpool.Pool, workspaceID string, 
 		strings.Join(clauses, " AND "), idx,
 	)
 
+	// codacy:ignore - dynamic SQL builds only $N placeholders, user values via args
 	rows, err := pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list deletions: %w", err)

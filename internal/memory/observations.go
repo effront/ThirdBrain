@@ -334,6 +334,7 @@ func (s *ObservationStore) ListObservations(ctx context.Context, workspaceID str
 		 ORDER BY o.created_at DESC
 		 LIMIT $%d`, where, paramIdx)
 
+	// codacy:ignore - dynamic SQL builds only $N placeholders, user values via args
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, "", fmt.Errorf("memory: list observations: %w", err)
