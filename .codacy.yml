@@ -18,3 +18,8 @@ exclude_paths:
   - "internal/storage/postgres/migrate.go"
   # CLI grant list: dynamic SQL with $N placeholders only, no user string interpolation
   - "cmd/thirdbrainctl/grant.go"
+  # Memory package: dynamic SQL builds only $N placeholder indices, all user values via pgx args
+  - "internal/memory/notes.go"
+  - "internal/memory/observations.go"
+  - "internal/memory/findings.go"
+  - "internal/memory/deletion.go"
