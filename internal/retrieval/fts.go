@@ -100,9 +100,9 @@ func (e *PgFTSEngine) searchBranch(
 ) ([]FTSResult, error) {
 	qp := newFTSParams()
 
-	queryRef := qp.bind(query)
+	queryRef := qp.bind(prepareFTSQuery(query))
 	qp.addClause(fmt.Sprintf(
-		"c.%s @@ plainto_tsquery('%s', %s)",
+		"c.%s @@ websearch_to_tsquery('%s', %s)",
 		branch.column, branch.regconfig, queryRef,
 	))
 
@@ -114,7 +114,7 @@ func (e *PgFTSEngine) searchBranch(
 	limitRef := qp.bind(limit)
 
 	rankExpr := fmt.Sprintf(
-		"ts_rank(c.%s, plainto_tsquery('%s', %s))",
+		"ts_rank(c.%s, websearch_to_tsquery('%s', %s))",
 		branch.column, branch.regconfig, queryRef,
 	)
 
@@ -260,6 +260,18 @@ func deduplicateFTS(results []FTSResult) []FTSResult {
 		out = append(out, r)
 	}
 	return out
+}
+
+// prepareFTSQuery converts a natural-language query for websearch_to_tsquery.
+// Short queries (1-2 words) keep AND semantics for precision.
+// Longer queries insert OR between terms so partial matches surface,
+// with ts_rank ordering by how many terms match.
+func prepareFTSQuery(query string) string {
+	words := strings.Fields(query)
+	if len(words) <= 2 {
+		return query
+	}
+	return strings.Join(words, " or ")
 }
 
 // escapeLike escapes LIKE/ILIKE wildcards in a user-provided value.

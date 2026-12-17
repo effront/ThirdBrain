@@ -175,7 +175,7 @@ func IngestCSV(ctx context.Context, w *Worker, sourceID string, csvPath string, 
 			continue
 		}
 
-		if err := w.ProcessContent(ctx, sourceID, canonKey, content); err != nil {
+		if _, err := w.IngestContent(ctx, sourceID, canonKey, content); err != nil {
 			slog.Warn("csv ingest: failed to ingest group",
 				"vuln_type", vulnType, "error", err)
 			result.Skipped++

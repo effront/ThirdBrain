@@ -22,6 +22,7 @@ import (
 type ingestFlags struct {
 	sourceID    string
 	extList     string
+	csvPath     string
 	dryRun      bool
 	concurrency int
 	targetPath  string
@@ -31,6 +32,7 @@ func parseIngestFlags(args []string) ingestFlags {
 	flagSet := flag.NewFlagSet("ingest", flag.ExitOnError)
 	sourceID := flagSet.String("source-id", "", "Source UUID (required)")
 	extList := flagSet.String("ext", "md", "Comma-separated file extensions to process")
+	csvPath := flagSet.String("csv", "", "Path to CSV file (HackerOne format) to ingest")
 	dryRun := flagSet.Bool("dry-run", false, "List files without ingesting")
 	concurrency := flagSet.Int("concurrency", 4, "Parallel ingestion goroutines")
 	if err := flagSet.Parse(args); err != nil {
@@ -42,15 +44,17 @@ func parseIngestFlags(args []string) ingestFlags {
 		fmt.Fprintln(os.Stderr, "error: -source-id is required")
 		os.Exit(1)
 	}
-	if flagSet.NArg() == 0 {
-		fmt.Fprintln(os.Stderr, "error: path argument is required")
+	if *csvPath == "" && flagSet.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "error: path argument or -csv is required")
 		fmt.Fprintln(os.Stderr, "Usage: thirdbrainctl ingest -source-id <uuid> [flags] <path>")
+		fmt.Fprintln(os.Stderr, "       thirdbrainctl ingest -source-id <uuid> -csv <file.csv>")
 		os.Exit(1)
 	}
 
 	return ingestFlags{
 		sourceID:    *sourceID,
 		extList:     *extList,
+		csvPath:     *csvPath,
 		dryRun:      *dryRun,
 		concurrency: *concurrency,
 		targetPath:  flagSet.Arg(0),
@@ -59,6 +63,11 @@ func parseIngestFlags(args []string) ingestFlags {
 
 func runIngest(ctx context.Context, cfg *config.Config, args []string) {
 	flags := parseIngestFlags(args)
+
+	if flags.csvPath != "" {
+		runCSVIngest(ctx, cfg, flags)
+		return
+	}
 
 	extensions := parseExtensions(flags.extList)
 	files, err := discoverFiles(flags.targetPath, extensions)
@@ -92,6 +101,30 @@ func runIngest(ctx context.Context, cfg *config.Config, args []string) {
 	worker := ingestion.NewWorker(pool, docStore, embProvider, "thirdbrainctl-ingest")
 
 	runBatchIngest(ctx, worker, flags.sourceID, files, basePath, flags.concurrency)
+}
+
+func runCSVIngest(ctx context.Context, cfg *config.Config, flags ingestFlags) {
+	pool, err := connectDB(ctx, cfg)
+	if err != nil {
+		slog.Error("connect", "error", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
+	embProvider := setupIngestEmbeddingProvider()
+	defer embProvider.Close()
+
+	docStore := knowledge.NewDocumentStore(pool)
+	worker := ingestion.NewWorker(pool, docStore, embProvider, "thirdbrainctl-csv-ingest")
+
+	result, err := ingestion.IngestCSV(ctx, worker, flags.sourceID, flags.csvPath, flags.dryRun)
+	if err != nil {
+		slog.Error("csv ingest", "error", err)
+		os.Exit(1)
+	}
+
+	fmt.Fprintf(os.Stdout, "\nCSV Done: %d records parsed, %d groups, %d documents ingested, %d skipped\n",
+		result.Records, result.Groups, result.Documents, result.Skipped)
 }
 
 func resolveBasePath(targetPath string) string {
