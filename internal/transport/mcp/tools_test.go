@@ -23,6 +23,15 @@ func TestToolDefinitions_Count(t *testing.T) {
 	}
 }
 
+func TestAllToolDefinitions_Count(t *testing.T) {
+	m2 := ToolDefinitions()
+	m3 := MemoryToolDefinitions()
+	total := len(m2) + len(m3)
+	if total != 8 {
+		t.Fatalf("Total tool definitions = %d, want 8 (3 M2 + 5 M3)", total)
+	}
+}
+
 func TestToolDefinitions_Schema(t *testing.T) {
 	for _, def := range ToolDefinitions() {
 		schema := def.InputSchema

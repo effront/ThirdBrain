@@ -189,7 +189,12 @@ Use pg_has_role() to verify the connection role matches expectations.
 
 	enforcer := policy.NewEnforcer(slog.Default())
 	authCfg := config.AuthConfig{Mode: "dev"}
-	mcpServer := mcptransport.NewServer(pool, enforcer, authCfg, advisorySvc, docStore, hybridEngine)
+	cfg := &config.Config{
+		Auth:    authCfg,
+		Memory:  config.MemoryConfig{AgentNotes: config.AgentNotesConfig{ReviewRequired: true}},
+		Profile: "dev",
+	}
+	mcpServer := mcptransport.NewServer(pool, cfg, enforcer, authCfg, advisorySvc, docStore, hybridEngine)
 	authenticator := auth.NewDevAuthenticator()
 
 	mux := http.NewServeMux()
