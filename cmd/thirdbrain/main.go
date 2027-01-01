@@ -3,7 +3,7 @@
 //
 // Usage:
 //
-//	thirdbrain [-config path] [-transport http|stdio] [-bind :8080]
+//	thirdbrain [-config path] [-transport http|stdio] [-bind :8181]
 package main
 
 import (
@@ -36,7 +36,7 @@ func main() {
 	// ---------------------------------------------------------------
 	configPath := flag.String("config", "", "Path to config file (JSON)")
 	transport := flag.String("transport", "http", "Transport mode: http or stdio")
-	bind := flag.String("bind", ":8080", "HTTP bind address")
+	bind := flag.String("bind", ":8181", "HTTP bind address")
 	flag.Parse()
 
 	// ---------------------------------------------------------------
