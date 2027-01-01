@@ -178,7 +178,7 @@ func Defaults() *Config {
 		MCP: MCPConfig{
 			Transport:        "streamable-http",
 			Path:             "/mcp",
-			Bind:             "127.0.0.1:8080",
+			Bind:             "127.0.0.1:8181",
 			MaxResponseBytes: 32768,
 		},
 		Auth: AuthConfig{

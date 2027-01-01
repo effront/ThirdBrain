@@ -9,7 +9,7 @@ import (
 
 func runHealthcheck(addr string) {
 	if addr == "" {
-		addr = "http://localhost:8080"
+		addr = "http://localhost:8181"
 	}
 	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get(addr + "/livez")

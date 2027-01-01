@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thirdbrain_dev}
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
     ports:
-      - "127.0.0.1:5433:5433"
+      - "127.0.0.1:5440:5433"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
@@ -33,7 +33,7 @@ services:
       dockerfile: Dockerfile
     container_name: thirdbrain
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8181:8181"
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,9 +44,9 @@ services:
       - dsn
     volumes:
       - ./config.yaml:/etc/thirdbrain/config.yaml:ro
-    command: ["-config", "/etc/thirdbrain/config.yaml", "-bind", ":8080"]
+    command: ["-config", "/etc/thirdbrain/config.yaml", "-bind", ":8181"]
     healthcheck:
-      test: ["CMD", "thirdbrainctl", "healthcheck", "http://localhost:8080"]
+      test: ["CMD", "thirdbrainctl", "healthcheck", "http://localhost:8181"]
       interval: 10s
       timeout: 3s
       retries: 5

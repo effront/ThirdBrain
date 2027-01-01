@@ -137,7 +137,7 @@ go build -o bin/thirdbrain ./cmd/thirdbrain
 go build -o bin/thirdbrain-worker ./cmd/thirdbrain-worker
 
 # Run MCP server
-./bin/thirdbrain -transport http -bind :8080
+./bin/thirdbrain -transport http -bind :8181
 
 # Run ingestion worker (separate process)
 ./bin/thirdbrain-worker
@@ -163,11 +163,11 @@ go build -o bin/thirdbrainctl ./cmd/thirdbrainctl
 
 ```bash
 # Health check
-curl http://localhost:8080/livez
-curl http://localhost:8080/readyz
+curl http://localhost:8181/livez
+curl http://localhost:8181/readyz
 
 # MCP initialize
-curl -X POST http://localhost:8080/mcp \
+curl -X POST http://localhost:8181/mcp \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","clientInfo":{"name":"test","version":"0.1.0"},"capabilities":{}}}'
 ```

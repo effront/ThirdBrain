@@ -193,6 +193,10 @@ jobs:
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
           git fetch --depth=1 origin "${{ github.sha }}"
           git checkout FETCH_HEAD
+          # Strip the embedded Actions token from .git/config so the
+          # filesystem scan below does not flag the CI's own ephemeral
+          # GITHUB_TOKEN as a leaked secret.
+          git remote set-url origin "https://github.com/${{ github.repository }}"
 
       - name: Install TruffleHog
         env:
