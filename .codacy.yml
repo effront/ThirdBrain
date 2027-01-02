@@ -12,6 +12,10 @@ exclude_paths:
   - "tests/**"
   # Security policy: intentional PII (security contact email), markdown prose refs
   - "SECURITY.md"
+  # Curated security knowledge corpus: markdown docs of attack patterns and payloads
+  # (example JWTs, /etc/shadow strings, demo RSA keys). Reference material, not code
+  # or real secrets - scanned the same way docs/ is excluded from Semgrep.
+  - "corpus/**"
   # SQL migration files: PostgreSQL DDL, not T-SQL (SET QUOTED_IDENTIFIER false positive)
   - "migrations/**"
   # Migration runner: parameterized queries and embedded SQL from fs.FS
