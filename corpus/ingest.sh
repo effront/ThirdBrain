@@ -77,4 +77,13 @@ if [ -n "${H1_CSV:-}" ]; then
   "$CTL" ingest -source-id "$SID_H1" -csv "$H1_CSV" || fail "falha ao ingerir CSV HackerOne"
 fi
 
+# Optional: seed the advisory store offline from a local cvelistV5 clone.
+# This uses the native cvelist adapter (advisory import), NOT the markdown path.
+if [ -n "${CVELIST_DIR:-}" ]; then
+  [ -d "$CVELIST_DIR" ] || fail "CVELIST_DIR apontado mas diretório não existe: $CVELIST_DIR"
+  echo "== importando advisories do clone cvelistV5 ($CVELIST_DIR) =="
+  "$CTL" advisory import -dir "$CVELIST_DIR" -concurrency "${CVELIST_CONCURRENCY:-8}" \
+    || fail "falha ao importar advisories do cvelistV5"
+fi
+
 echo "RESULTADO: ingestão do corpus concluída com sucesso."

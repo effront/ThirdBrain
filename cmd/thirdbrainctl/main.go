@@ -93,6 +93,8 @@ func main() {
 		runNote(ctx, cfg, subArgs)
 	case "finding":
 		runFinding(ctx, cfg, subArgs)
+	case "advisory":
+		runAdvisory(ctx, cfg, subArgs)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown subcommand: %s\n", subcmd)
 		printUsage()
@@ -123,6 +125,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "  finding create       Create a finding")
 	fmt.Fprintln(os.Stderr, "  finding triage       Triage a finding")
 	fmt.Fprintln(os.Stderr, "  finding list         List findings in a workspace")
+	fmt.Fprintln(os.Stderr, "  advisory import      Import advisories offline from a local cvelistV5 clone")
 	fmt.Fprintln(os.Stderr, "")
 	fmt.Fprintln(os.Stderr, "Global flags:")
 	fmt.Fprintln(os.Stderr, "  -config path   Path to JSON config file")

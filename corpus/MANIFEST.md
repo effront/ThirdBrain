@@ -43,6 +43,24 @@ is ingested through the native CSV path (`thirdbrainctl ingest -csv`) rather tha
 copied into this corpus, since Third Brain already parses that exact schema
 (`program,title,link,upvotes,bounty,vuln_type`).
 
+### Advisories (cvelistV5, offline)
+
+The full CVE advisory store can be seeded offline from a local
+[`cvelistV5`](https://github.com/CVEProject/cvelistV5) clone, without calling the
+GitHub API, via the native adapter:
+
+```bash
+thirdbrainctl advisory import -dir /path/to/cvelistV5 -concurrency 8
+# dry run (parse + count only, no DB writes):
+thirdbrainctl advisory import -dir /path/to/cvelistV5 -dry-run -max 5000
+```
+
+`ingest.sh` runs this automatically when `CVELIST_DIR` is set. The import reuses
+the same `cvelistV5` parser as the online delta sync, so after seeding the
+online `cvelist` source keeps the store fresh incrementally. Advisories are not
+part of this Markdown corpus; they live in the `advisories` table and are served
+by `thirdbrain_get_advisory`.
+
 ## Ethical use
 
 This corpus supports authorised security assessment and defensive research only,

@@ -154,6 +154,10 @@ go build -o bin/thirdbrainctl ./cmd/thirdbrainctl
 ./bin/thirdbrainctl source list
 ./bin/thirdbrainctl source disable -id <source-id>
 
+# Advisory store: seed offline from a local cvelistV5 clone (no GitHub API)
+./bin/thirdbrainctl advisory import -dir /path/to/cvelistV5 -concurrency 8
+./bin/thirdbrainctl advisory import -dir /path/to/cvelistV5 -dry-run -max 5000
+
 # Workspace management
 ./bin/thirdbrainctl workspace create -slug my-team -classification confidential
 ./bin/thirdbrainctl workspace list
