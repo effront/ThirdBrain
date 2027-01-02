@@ -114,8 +114,20 @@ func (c *Client) FetchDelta(ctx context.Context, sinceCommit string) ([]CVERecor
 
 // ToAdvisory converts a CVERecord into the domain Advisory type.
 func (r *CVERecord) ToAdvisory() knowledge.Advisory {
-	aliases := []string{r.CVEID}
-	aliases = append(aliases, r.Aliases...)
+	// The CVE id is the canonical alias and must come first; r.Aliases may
+	// already contain it (and other duplicates), so dedup while keeping order.
+	aliases := make([]string, 0, len(r.Aliases)+1)
+	seen := make(map[string]struct{}, len(r.Aliases)+1)
+	for _, a := range append([]string{r.CVEID}, r.Aliases...) {
+		if a == "" {
+			continue
+		}
+		if _, ok := seen[a]; ok {
+			continue
+		}
+		seen[a] = struct{}{}
+		aliases = append(aliases, a)
+	}
 
 	var affected []map[string]any
 	for _, a := range r.Affected {
