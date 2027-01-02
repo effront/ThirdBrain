@@ -150,9 +150,15 @@ go build -o bin/thirdbrain-worker ./cmd/thirdbrain-worker
 go build -o bin/thirdbrainctl ./cmd/thirdbrainctl
 
 # Source management
-./bin/thirdbrainctl source register -type cvelist -uri https://github.com/CVEProject/cvelistV5
+./bin/thirdbrainctl source register -source-type cvelist -origin-uri https://github.com/CVEProject/cvelistV5 -trust-tier authoritative
 ./bin/thirdbrainctl source list
 ./bin/thirdbrainctl source disable -id <source-id>
+
+# Advisory store: seed offline from a local cvelistV5 clone (no GitHub API)
+# Get the clone first (upstream: https://github.com/CVEProject/cvelistV5):
+#   git clone --depth 1 https://github.com/CVEProject/cvelistV5 /path/to/cvelistV5
+./bin/thirdbrainctl advisory import -dir /path/to/cvelistV5 -concurrency 8
+./bin/thirdbrainctl advisory import -dir /path/to/cvelistV5 -dry-run -max 5000
 
 # Workspace management
 ./bin/thirdbrainctl workspace create -slug my-team -classification confidential
@@ -281,6 +287,15 @@ ThirdBrain/
     transport/mcp/             MCP tool handlers
   adapters/
     cvelist/                   CVE List connector (cvelistV5, delta sync)
+  corpus/                      Curated knowledge corpus (frontmattered Markdown)
+    payloads/                  Payload/bypass refs by CWE (PayloadsAllTheThings)
+    disclosures/               Top HackerOne reports per bug class
+    methodology/               Pentest methodology + cheatsheets (eJPT)
+    threat-intel/              CVE/KEV index, threat catalog, bug-bounty patterns
+    checklists/                Assessment checklists and process notes
+    tools/build_corpus.py      Deterministic curation generator (re-runnable)
+    ingest.sh                  Register sources + ingest corpus + HackerOne CSV
+    MANIFEST.md / INDEX.md     Sources, licences, and per-document index
   migrations/
     000_extensions.sql         Extensions, roles, simple_unaccent config
     001_baseline_schema.sql    20 PRD tables (all entities)

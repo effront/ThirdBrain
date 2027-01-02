@@ -267,6 +267,29 @@ func TestToAdvisory(t *testing.T) {
 	}
 }
 
+// TestToAdvisoryDedupsAliases guards against the CVE id appearing twice in the
+// aliases slice: the v5 parser seeds Aliases with the CVE id, and ToAdvisory
+// also prepends it, so without dedup the canonical id was duplicated.
+func TestToAdvisoryDedupsAliases(t *testing.T) {
+	record := CVERecord{
+		CVEID:   "CVE-2024-5555",
+		State:   "PUBLISHED",
+		Aliases: []string{"CVE-2024-5555", "GHSA-xxxx-yyyy-zzzz", "CVE-2024-5555", ""},
+	}
+
+	adv := record.ToAdvisory()
+
+	want := []string{"CVE-2024-5555", "GHSA-xxxx-yyyy-zzzz"}
+	if len(adv.Aliases) != len(want) {
+		t.Fatalf("Aliases = %v, want %v", adv.Aliases, want)
+	}
+	for i, a := range want {
+		if adv.Aliases[i] != a {
+			t.Errorf("Aliases[%d] = %q, want %q", i, adv.Aliases[i], a)
+		}
+	}
+}
+
 func TestMapCVEState(t *testing.T) {
 	tests := []struct {
 		input string
