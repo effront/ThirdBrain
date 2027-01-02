@@ -155,6 +155,8 @@ go build -o bin/thirdbrainctl ./cmd/thirdbrainctl
 ./bin/thirdbrainctl source disable -id <source-id>
 
 # Advisory store: seed offline from a local cvelistV5 clone (no GitHub API)
+# Get the clone first (upstream: https://github.com/CVEProject/cvelistV5):
+#   git clone --depth 1 https://github.com/CVEProject/cvelistV5 /path/to/cvelistV5
 ./bin/thirdbrainctl advisory import -dir /path/to/cvelistV5 -concurrency 8
 ./bin/thirdbrainctl advisory import -dir /path/to/cvelistV5 -dry-run -max 5000
 

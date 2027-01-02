@@ -43,23 +43,38 @@ is ingested through the native CSV path (`thirdbrainctl ingest -csv`) rather tha
 copied into this corpus, since Third Brain already parses that exact schema
 (`program,title,link,upvotes,bounty,vuln_type`).
 
-### Advisories (cvelistV5, offline)
+### Advisories (cvelistV5)
 
-The full CVE advisory store can be seeded offline from a local
-[`cvelistV5`](https://github.com/CVEProject/cvelistV5) clone, without calling the
-GitHub API, via the native adapter:
+Advisories are **not** part of this Markdown corpus and are **not** shipped in
+the repository: the cvelistV5 dataset is multi-GB. They live in the `advisories`
+table and are served by `thirdbrain_get_advisory`. A fresh clone of this repo
+populates them in one of two ways, both pulling from the upstream
+CVE Project dataset: **<https://github.com/CVEProject/cvelistV5>**.
+
+**Option A - online, no local clone (default).** Register the `cvelist` source
+and let the worker sync incrementally over the GitHub API:
 
 ```bash
+thirdbrainctl source register -source-type cvelist \
+  -origin-uri https://github.com/CVEProject/cvelistV5 -trust-tier authoritative
+./bin/thirdbrain-worker    # syncs advisories, delta-by-commit
+```
+
+**Option B - offline bulk seed from a local clone (fast, no API limits).** Clone
+the upstream dataset yourself, then import from that path:
+
+```bash
+git clone --depth 1 https://github.com/CVEProject/cvelistV5 /path/to/cvelistV5
 thirdbrainctl advisory import -dir /path/to/cvelistV5 -concurrency 8
 # dry run (parse + count only, no DB writes):
 thirdbrainctl advisory import -dir /path/to/cvelistV5 -dry-run -max 5000
 ```
 
-`ingest.sh` runs this automatically when `CVELIST_DIR` is set. The import reuses
-the same `cvelistV5` parser as the online delta sync, so after seeding the
-online `cvelist` source keeps the store fresh incrementally. Advisories are not
-part of this Markdown corpus; they live in the `advisories` table and are served
-by `thirdbrain_get_advisory`.
+The `-dir` path is a runtime argument, so it is *your* clone on *your* machine;
+nothing is copied into the repo or embedded in the binary. `ingest.sh` runs
+Option B automatically when `CVELIST_DIR` is set, and skips it otherwise. Both
+options use the same `cvelistV5` parser, so you can bulk-seed once with B and
+then keep the store fresh with A.
 
 ## Ethical use
 

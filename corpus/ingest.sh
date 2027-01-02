@@ -79,6 +79,11 @@ fi
 
 # Optional: seed the advisory store offline from a local cvelistV5 clone.
 # This uses the native cvelist adapter (advisory import), NOT the markdown path.
+# The dataset is multi-GB and is NOT shipped with this repo. Get it yourself:
+#   git clone --depth 1 https://github.com/CVEProject/cvelistV5 /path/to/cvelistV5
+# then: CVELIST_DIR=/path/to/cvelistV5 bash corpus/ingest.sh
+# Without CVELIST_DIR this step is skipped; use the online 'cvelist' source +
+# worker instead (upstream: https://github.com/CVEProject/cvelistV5).
 if [ -n "${CVELIST_DIR:-}" ]; then
   [ -d "$CVELIST_DIR" ] || fail "CVELIST_DIR apontado mas diretório não existe: $CVELIST_DIR"
   echo "== importando advisories do clone cvelistV5 ($CVELIST_DIR) =="
