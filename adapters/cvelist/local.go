@@ -75,8 +75,8 @@ func resolveCVERoot(root string) string {
 }
 
 // DiscoverLocalFiles walks a cvelistV5 clone and returns the CVE file paths,
-// skipping dot-directories (.git). When max > 0 it stops after max paths.
-func DiscoverLocalFiles(root string, max int) ([]string, error) {
+// skipping dot-directories (.git). When limit > 0 it stops after limit paths.
+func DiscoverLocalFiles(root string, limit int) ([]string, error) {
 	walkRoot := resolveCVERoot(root)
 	var files []string
 	err := filepath.WalkDir(walkRoot, func(path string, d fs.DirEntry, err error) error {
@@ -91,7 +91,7 @@ func DiscoverLocalFiles(root string, max int) ([]string, error) {
 		}
 		if isLocalCVEFile(d.Name()) {
 			files = append(files, path)
-			if max > 0 && len(files) >= max {
+			if limit > 0 && len(files) >= limit {
 				return fs.SkipAll
 			}
 		}

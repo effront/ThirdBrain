@@ -76,6 +76,11 @@ func main() {
 		cfg.ResolvedDSN = *dsn
 	}
 
+	dispatch(ctx, cfg, subcmd, subArgs)
+}
+
+// dispatch routes a parsed subcommand to its handler.
+func dispatch(ctx context.Context, cfg *config.Config, subcmd string, subArgs []string) {
 	switch subcmd {
 	case "migrate":
 		runMigrate(ctx, cfg, subArgs)
